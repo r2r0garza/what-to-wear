@@ -57,52 +57,28 @@ They are checked at startup, and the app stops with a message if one is wrong.
 - `HOSTNAME`: address the production server listens on, all of them unless set.
   Use `127.0.0.1` when the reverse proxy runs on the same machine.
 - `DEV_ORIGINS`: development only, see above.
-- `TUNNEL_NETWORK`: Docker only, the network `cloudflared` is on. `tunnel`
-  unless set.
 
 ## Run it in Docker, behind a Cloudflare tunnel
 
-For a server where `cloudflared` already runs in Docker. The app opens no port
-on the server: `cloudflared` reaches it over a Docker network they share.
-
-1. Get this project onto the server, open its folder, and see which network
-   `cloudflared` is on (use your container's name):
+1. Get this project onto the server, open its folder and make the app's secret:
 
    ```bash
-   docker inspect cloudflared --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}'
+   printf 'APP_SECRET=%s\n' "$(openssl rand -base64 32)" > .env
    ```
 
-   If it only says `bridge`, containers there can't find each other by name.
-   Make a network and add `cloudflared` to it. If that container is managed by
-   its own compose file, add the network there too, or it is lost when the
-   container is recreated.
-
-   ```bash
-   docker network create tunnel
-   docker network connect tunnel cloudflared
-   ```
-
-   If it says `host`, it can't join a network. Remove both `networks` parts from
-   `compose.yaml`, add `ports: ["127.0.0.1:3000:3000"]` to the app, and use
-   `http://localhost:3000` in step 4.
-
-2. Write the settings. Put the network's name in place of `tunnel` if yours is
-   different:
-
-   ```bash
-   printf 'APP_SECRET=%s\nTUNNEL_NETWORK=tunnel\n' "$(openssl rand -base64 32)" > .env
-   ```
-
-3. Build it, start it and make the accounts:
+2. Build it, start it and make the accounts:
 
    ```bash
    docker compose up -d --build --wait
    docker compose exec what-to-wear node scripts/user.ts ana --admin
    ```
 
-4. In the Cloudflare dashboard, add a public hostname (also called a published
-   application) to the tunnel, with the
-   service `http://what-to-wear:3000`. Cloudflare provides the HTTPS.
+3. In the Cloudflare dashboard, point a public hostname of the tunnel to
+   `http://<server's IP>:3000`. If port 3000 is taken on the server, change the
+   first number under `ports` in `compose.yaml`.
+
+Sign in through the Cloudflare address. Browsers don't keep the login over plain
+`http://<server's IP>:3000`.
 
 To update, get the new version of the project and run
 `docker compose up -d --build --wait` again. The database is updated on every

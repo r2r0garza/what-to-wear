@@ -8,14 +8,9 @@ services:
       APP_SECRET: ${APP_SECRET:?Make one with openssl rand -base64 32}
     volumes:
       - closet:/data
-    # No ports: only cloudflared can reach it, over the network they share.
-    networks:
-      - tunnel
+    ports:
+      # The first number is the port on the server. Change it if 3000 is taken.
+      - "3000:3000"
 
 volumes:
   closet:
-
-networks:
-  tunnel:
-    name: ${TUNNEL_NETWORK:-tunnel}
-    external: true
