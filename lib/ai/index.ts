@@ -183,7 +183,7 @@ export async function ask<T>({
   ...request
 }: Omit<AiRequest, "model" | "schema" | "fake"> & {
   userId: string
-  task: "describe" | "outfit"
+  task: "describe" | "read" | "outfit"
   schema: z.ZodType<T>
   /** Checks a schema cannot express, such as whether each id exists. */
   isValid: (answer: T) => boolean

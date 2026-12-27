@@ -14,10 +14,12 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { DARES, type Dare } from "@/lib/categories"
+import { today } from "@/lib/dates"
 import type { IdeasView } from "@/lib/ideas"
 import { strings } from "@/lib/strings"
-import { smooth } from "@/lib/utils"
+import { smooth, whereabouts } from "@/lib/utils"
 import { IdeaCard } from "./idea-card"
+import { TripDates } from "./trip-dates"
 
 const t = strings.stylist
 
@@ -60,6 +62,7 @@ export function Stylist({
     request?.kind === "change" ? request.ideaId : request?.kind
   )
   const [arrived, setArrived] = useState(false)
+  const [locating, setLocating] = useState(false)
   const [sending, startTransition] = useTransition()
   const setEvent = (text: string) => {
     setEventText(text)
@@ -88,7 +91,11 @@ export function Stylist({
 
   const ask = (
     what:
-      | { kind: "new"; event: string }
+      | {
+          kind: "new"
+          event: string
+          dates?: { from: string; to: string } | null
+        }
       | { kind: "more" }
       | { kind: "change"; ideaId: string; change: string }
   ) =>
@@ -96,8 +103,14 @@ export function Stylist({
       setProblem("")
       setArrived(true)
       setAskedAt(what.kind === "change" ? what.ideaId : what.kind)
+      let input: object = what
+      if (what.kind === "new") {
+        setLocating(true)
+        input = { ...what, today: today(), near: await whereabouts() }
+        setLocating(false)
+      }
       const refusal = await askForIdeas({
-        ...what,
+        ...input,
         weather,
         dare,
         pins: pinned.map((p) => p.id),
@@ -107,6 +120,7 @@ export function Stylist({
     })
 
   const statusText = () => {
+    if (locating) return t.locating
     if (problem) return problem
     if (!request) return ""
     const { status, kind, startedAt } = request
@@ -117,6 +131,7 @@ export function Stylist({
           <Seconds key={startedAt} since={startedAt} />
         </>
       )
+    if (status === "dates") return "" // Its own card asks for them.
     if (status === "exhausted") return t.exhausted[kind]
     if (status !== "idle") return strings.aiErrors[status]
     return arrived && !sending && ideas.length ? t.ready : ""
@@ -235,6 +250,7 @@ export function Stylist({
                 value={weather}
                 onChange={(e) => setWeather(e.target.value)}
               />
+              <FieldDescription>{t.weatherNote}</FieldDescription>
             </Field>
             <Field>
               <FieldLabel htmlFor="style">{t.style}</FieldLabel>
@@ -256,6 +272,17 @@ export function Stylist({
             </Field>
           </div>
         </form>
+        {request?.trip && (
+          <TripDates
+            key={request.startedAt}
+            trip={request.trip}
+            busy={busy}
+            arrived={arrived}
+            onDates={(dates) =>
+              ask({ kind: "new", event: request.event, dates })
+            }
+          />
+        )}
       </section>
 
       {ideas.length > 0 && (
@@ -267,6 +294,12 @@ export function Stylist({
           <h2 id="ideas-title" className="text-[clamp(26px,4vw,34px)]">
             {t.ideas}
           </h2>
+          {ideas.some((idea) => idea.day?.missing === "location") && (
+            <p className="-mt-3 max-w-2xl">{t.noLocation}</p>
+          )}
+          {ideas.some((idea) => idea.day?.usual) && (
+            <p className="-mt-3 max-w-2xl">{t.usualWeather}</p>
+          )}
           {ideas.map((idea) => (
             <IdeaCard
               key={idea.id}
@@ -294,6 +327,21 @@ export function Stylist({
             <p role="status" className="mt-2 min-h-6 text-[15px]">
               {askedAt === "more" && statusText()}
             </p>
+            {ideas.some((idea) => idea.day?.weather) && (
+              <p className="mt-3 text-sm text-muted-foreground">
+                <a className="underline" href="https://open-meteo.com/">
+                  {t.weatherBy}
+                </a>
+                {" ("}
+                <a
+                  className="underline"
+                  href="https://creativecommons.org/licenses/by/4.0/"
+                >
+                  CC BY 4.0
+                </a>
+                )
+              </p>
+            )}
           </div>
         </section>
       )}

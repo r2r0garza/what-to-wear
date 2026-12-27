@@ -310,6 +310,74 @@ test("cleans up new photos and keeps the real ones", async ({ page }) => {
   await expect(page.getByText("Saved and connected")).toBeVisible()
 })
 
+test("plans for the weather, a number of ideas and a trip", async ({
+  page,
+  context,
+}) => {
+  const user = `trip-${test.info().project.name}`
+  createAccount(user, "--admin")
+  await signIn(page, user)
+  await go(page, "Settings")
+  await page.getByLabel("AI provider").selectOption("fake")
+  await page.getByRole("button", { name: "Save and check" }).click()
+  await expect(page.getByText("Saved and connected")).toBeVisible()
+  await page.getByRole("link", { name: "Back to the closet" }).click()
+
+  const event = page.getByLabel("Describe the event")
+  const cards = page.getByRole("article")
+  const ask = page.getByRole("button", { name: "Give me outfit ideas" })
+  // Says no to sharing a location.
+  await event.fill("2 ideas for date night")
+  await ask.click()
+  await expect(cards).toHaveCount(2)
+  await expect(cards.first()).toContainText("no forecast without a location")
+  await expect(page.getByText("name your town")).toBeVisible()
+  await shot(page, "no-location")
+  await expect(page.getByText("Open-Meteo")).toBeHidden()
+
+  await context.grantPermissions(["geolocation"])
+  await context.setGeolocation({ latitude: 25.68, longitude: -100.31 })
+  await event.fill("5 ideas for date night")
+  await ask.click()
+  await expect(cards).toHaveCount(5)
+  await expect(cards.first()).toContainText("rain, 2 to 8 °C")
+  await expect(page.getByText("name your town")).toBeHidden()
+  await expect(page.getByText("average of the same dates")).toBeHidden()
+  await expect(page.getByText("Open-Meteo")).toBeVisible()
+
+  await event.fill("Let's plan a 7 day trip to Paris")
+  await ask.click()
+  await expect(page.getByLabel("First day")).toBeFocused()
+  const day = (n: number) =>
+    new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+  await page.getByLabel("First day").fill(day(10))
+  await expect(page.getByLabel("Last day")).toHaveValue(day(16))
+  await page.waitForTimeout(500) // the smooth scroll to the question
+  await shot(page, "trip-dates")
+  await expect(cards).toHaveCount(5)
+  await page.getByRole("button", { name: "Plan the outfits" }).click()
+  await expect(cards).toHaveCount(7)
+  await expect(page.getByLabel("First day")).toBeHidden()
+  await expect(cards.first()).toContainText(/Day 1 · .* · Paris · rain, 2 to 8/)
+  await expect(cards.last()).toContainText(/Day 7 · .*usually cloudy, 1 to 7/)
+  await expect(page.getByText("average of the same dates")).toBeVisible()
+  await page.waitForTimeout(700)
+  await shot(page, "trip")
+  await cards.last().scrollIntoViewIfNeeded()
+  await shot(page, "trip-end")
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+  ).toBe(true)
+
+  await event.fill("A trip to Rome")
+  await ask.click()
+  await page.getByRole("button", { name: "I don't know yet" }).click()
+  await expect(cards).toHaveCount(3)
+  await expect(cards.first()).toContainText("Day 1 · Rome")
+})
+
 test("suggests outfits, changes one, finds more and stops", async ({
   page,
 }) => {

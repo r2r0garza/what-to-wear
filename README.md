@@ -45,6 +45,16 @@ and makes up its answers, for trying the app out.
 - **AI calls allowed per day** covers all accounts together. Tokens used by
   each call are in the log.
 
+## Weather
+
+Outfit ideas take the forecast into account, about two weeks ahead. Later days
+go by the average of the same dates over the last five years, and say so. Both
+come from [Open-Meteo](https://open-meteo.com/). It needs no key and is free for
+non-commercial use. It is sent the town someone names, or else roughly where
+they are (to about a kilometer), and only if their browser is allowed to share
+that. The app does not keep those coordinates. Sharing one only works over HTTPS, or
+on `localhost`.
+
 ## Environment variables
 
 They are checked at startup, and the app stops with a message if one is wrong.
@@ -80,9 +90,16 @@ They are checked at startup, and the app stops with a message if one is wrong.
 Sign in through the Cloudflare address. Browsers don't keep the login over plain
 `http://<server's IP>:3000`.
 
-To update, get the new version of the project and run
-`docker compose up -d --build --wait` again. The database is updated on every
-start. For logs, use `docker compose logs -f`.
+**Update to a new version.** Run this in the same folder:
+
+```bash
+git pull
+docker compose up -d --build --wait
+```
+
+There is no need to stop or remove anything first. The app keeps running while
+the new version is built, then restarts with it and updates the database. The
+closet, accounts and settings stay. For logs, use `docker compose logs -f`.
 
 **Back up and restore.** The closet is in the Docker volume `closet`.
 `docker compose down -v` deletes it; without `-v` it stays.

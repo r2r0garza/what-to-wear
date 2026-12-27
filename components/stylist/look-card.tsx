@@ -97,6 +97,9 @@ export function LookCard({
             {look.event}
           </p>
         )}
+        {look.day && (
+          <p className="text-[15px] font-semibold">{t.day(look.day)}</p>
+        )}
         <Heading className="text-2xl">{look.title}</Heading>
         <p>{look.why}</p>
         {gone > 0 && pieces.length > 0 && (

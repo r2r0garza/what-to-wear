@@ -11,8 +11,13 @@ type Request = { text: string; images: number }
 let sent: Request[]
 let answers: ((signal?: AbortSignal) => Response | Promise<Response>)[]
 
-const outfit = (pieces: number[], title = "A look") => ({
+const outfit = (
+  pieces: number[],
+  title = "A look",
+  day: number | null = null
+) => ({
   pieces,
+  day,
   why: "It suits the event.",
   twist: "",
   how: "",
@@ -67,7 +72,76 @@ async function add(name: string, category: Category, available = true) {
 }
 
 const brief = { weather: "", dare: "fresh" as const, pins: [] as string[] }
-const party = { kind: "new" as const, event: "Party", ...brief }
+const party = {
+  kind: "new" as const,
+  event: "Party",
+  today: "2026-12-27",
+  near: null,
+  ...brief,
+}
+/** What the AI notes down about the event, before it builds outfits. */
+const PLAIN = {
+  trip: false,
+  city: null as string | null,
+  country: null as string | null,
+  start: null as string | null,
+  days: null as number | null,
+  ideas: null as number | null,
+}
+let said: typeof PLAIN
+let read: number
+/** What was looked up. Forecasts start on December 27 and last 16 days. */
+let lookups: URL[]
+let weatherWorks: boolean
+let archiveWorks: boolean
+function weatherService(url: URL) {
+  lookups.push(url)
+  if (!weatherWorks) return new Response("", { status: 503 })
+  if (url.pathname === "/v1/search") {
+    return Response.json({
+      results: ["US", "FR"].map((country_code, i) => ({
+        name: "Paris",
+        latitude: 30 + i,
+        longitude: i,
+        country_code,
+      })),
+    })
+  }
+  if (url.host.startsWith("archive")) {
+    if (!archiveWorks) return new Response("", { status: 503 })
+    const start = url.searchParams.get("start_date")!
+    const end = url.searchParams.get("end_date")!
+    const length = (Date.parse(end) - Date.parse(start)) / 86_400_000 + 1
+    // A degree warmer every year. It snowed in 2022 and 2023.
+    const year = Number(start.slice(0, 4))
+    const each = <T>(value: T) => Array<T>(length).fill(value)
+    return Response.json({
+      daily: {
+        time: each(start),
+        weather_code: each(year < 2024 ? 73 : 3),
+        temperature_2m_min: each(year - 2024),
+        temperature_2m_max: each(year - 2014),
+        precipitation_sum: each(year < 2024 ? 4 : 0.2),
+      },
+      hourly: { apparent_temperature: Array(length * 24).fill(year - 2020) },
+    })
+  }
+  const all = <T>(value: T) => Array<T>(16).fill(value)
+  return Response.json({
+    daily: {
+      time: all(0).map((_, i) =>
+        new Date(Date.UTC(2026, 11, 27 + i)).toISOString().slice(0, 10)
+      ),
+      weather_code: all(61),
+      temperature_2m_min: all(1.6),
+      temperature_2m_max: all(8.2),
+      precipitation_probability_max: all(70),
+    },
+    hourly: {
+      apparent_temperature: Array.from({ length: 16 * 24 }, (_, i) => i % 24),
+    },
+  })
+}
 const view = () => app.ideasView("ana")
 /** Numbers as the stylist sees them. */
 const numberOf = (name: string) =>
@@ -81,9 +155,25 @@ beforeEach(async () => {
   process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "wear-ideas-"))
   sent = []
   answers = []
-  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+  said = PLAIN
+  read = 0
+  lookups = []
+  weatherWorks = true
+  archiveWorks = true
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (String(url).includes("open-meteo.com")) {
+      return weatherService(new URL(url))
+    }
     const { messages } = JSON.parse(String(init.body))
     const { content } = messages[0]
+    if (content[0].text?.startsWith("TODAY: Sunday 2026-12-27\nREQUEST: ")) {
+      read++
+      return Response.json({
+        content: [{ type: "text", text: JSON.stringify(said) }],
+        stop_reason: "end_turn",
+        usage: { input_tokens: 1, output_tokens: 1 },
+      })
+    }
     sent.push({
       text: content.at(-1).text,
       images: content.filter((c: { type: string }) => c.type === "image")
@@ -339,6 +429,178 @@ describe("with a small closet", () => {
     await Promise.all([app.runIdeas("ana"), app.runIdeas("ana")])
     expect(sent).toHaveLength(1)
     expect(view().ideas).toHaveLength(1)
+  })
+
+  it("gives as many ideas as asked for, with today's weather nearby", async () => {
+    said = { ...PLAIN, ideas: 5 }
+    const near = { lat: 25.68661, lon: -100.31611 }
+    const parsed = app.ideaInput.parse({ ...party, near })
+    app.requestIdeas("ana", parsed)
+    answers = [() => reply(outfit([DRESS]))]
+    await app.runIdeas("ana")
+    expect(sent[0].text).toContain("Build 5 clearly different outfits")
+    expect(sent[0].text).toContain(
+      "- Sunday 2026-12-27, rain, feels like 9°C in the morning, 15°C in the afternoon, 21°C in the evening, 70% chance of rain or snow\n"
+    )
+    // Only roughly where they are leaves the server, and it is not kept.
+    expect(lookups).toHaveLength(1)
+    expect(lookups[0].searchParams.get("latitude")).toBe("25.69")
+    expect(lookups[0].searchParams.get("longitude")).toBe("-100.32")
+    const { db } = await import("../../lib/db")
+    const { ideaRequests } = await import("../../lib/db/schema")
+    const kept = JSON.stringify(db().select().from(ideaRequests).all())
+    expect(kept).not.toContain("25.6")
+    expect(view().ideas[0].day).toMatchObject({
+      number: null,
+      date: "2026-12-27",
+      weather: { sky: "rain", low: 2, high: 8, rain: 70 },
+    })
+
+    // More, or a change, is for the same day. Neither reads the event again.
+    app.requestIdeas("ana", {
+      kind: "change",
+      ideaId: view().ideas[0].id,
+      change: "flats",
+      ...brief,
+    })
+    sent = []
+    answers = [() => reply(outfit([DRESS, 5]))]
+    await app.runIdeas("ana")
+    app.requestIdeas("ana", { kind: "more", ...brief })
+    answers = [() => reply(outfit([TOP, JEANS]))]
+    await app.runIdeas("ana")
+    expect(sent[0].text).toContain("Sunday 2026-12-27, rain")
+    expect(sent[1].text).toContain("Sunday 2026-12-27, rain")
+    expect(sent[1].text).toContain("Build 3 clearly")
+    expect(view().ideas.map((i) => i.day?.date)).toEqual([
+      "2026-12-27",
+      "2026-12-27",
+    ])
+    expect([read, lookups.length]).toEqual([1, 1])
+  })
+
+  it("still gives ideas without a location or a working forecast", async () => {
+    for (const [near, works, missing] of [
+      [null, true, "location"],
+      [{ lat: 1, lon: 1 }, false, "failed"],
+    ] as const) {
+      weatherWorks = works
+      app.requestIdeas("ana", { ...party, event: missing, near })
+      answers = [() => reply(outfit([DRESS]))]
+      await app.runIdeas("ana")
+      expect(view().ideas[0].day).toMatchObject({ weather: null, missing })
+      expect(sent.at(-1)!.text).toContain("Sunday 2026-12-27, no forecast\n")
+    }
+  })
+
+  it("asks when a trip is, then plans an outfit for each day", async () => {
+    said = { ...PLAIN, trip: true, city: "Paris", country: "FR", days: 3 }
+    const trip = { ...party, event: "3 day trip to Paris" }
+    app.requestIdeas("ana", { ...trip, near: { lat: 1, lon: 1 } })
+    await app.runIdeas("ana")
+    expect(view().request).toMatchObject({
+      status: "dates",
+      trip: { start: null, days: 3 },
+    })
+    expect([sent.length, lookups.length]).toEqual([0, 0])
+
+    // The last two days are too far ahead, so they go by past years.
+    const dates = { from: "2027-01-11", to: "2027-01-13" }
+    const badDates = { from: dates.to, to: dates.from }
+    expect(app.ideaInput.safeParse({ ...trip, dates: badDates }).success).toBe(
+      false
+    )
+    app.requestIdeas("ana", { ...trip, dates })
+    const looks = (...days: number[]) =>
+      reply(
+        ...[[DRESS], [TOP, JEANS], [DRESS, 4]].map((pieces, i) =>
+          outfit(pieces, `Look ${i}`, days[i])
+        )
+      )
+    // Two outfits for one day and none for another is not a plan.
+    answers = [() => looks(1, 1, 3), () => looks(3, 1, 2)]
+    await app.runIdeas("ana")
+    expect(read).toBe(1)
+    expect(lookups[1].searchParams.get("latitude")).toBe("31") // not Texas
+    expect(sent).toHaveLength(2)
+    expect(sent[0].text).toContain("for each of these days: 1, 2, 3.")
+    expect(sent[0].text).toContain("- Day 1, Monday 2027-01-11, Paris, rain")
+    expect(sent[0].text).toContain(
+      "- Day 2, Tuesday 2027-01-12, Paris, usually cloudy, feels like 4°C in the morning, 4°C in the afternoon, 4°C in the evening, 40% of past years had rain or snow\n"
+    )
+    expect(
+      lookups.slice(2).map((url) => url.searchParams.get("start_date"))
+    ).toEqual([2026, 2025, 2024, 2023, 2022].map((year) => `${year}-01-12`))
+    expect(view().ideas[0].day?.usual).toBeUndefined()
+    expect(view().ideas[2].day?.weather).toMatchObject({ low: 0, high: 10 })
+    expect(
+      view().ideas.map(({ title, day }) => [title, day?.number, day?.usual])
+    ).toEqual([
+      ["Look 1", 1, undefined],
+      ["Look 2", 2, true],
+      ["Look 0", 3, true],
+    ])
+
+    // More ideas start with days that have nothing to wear.
+    app.rejectIdea("ana", view().ideas[1].id)
+    app.requestIdeas("ana", { kind: "more", ...brief })
+    sent = []
+    answers = [() => reply(outfit([DRESS, 5], "Extra", 2))]
+    await app.runIdeas("ana")
+    expect(sent[0].text).toContain("no outfit yet, so start there: 2.")
+    expect(view().ideas.at(-1)).toMatchObject({
+      title: "Extra",
+      day: { number: 2, date: "2027-01-12" },
+    })
+  })
+
+  it("averages the last five years on record, even for February 29", async () => {
+    said = { ...PLAIN, city: "Paris", country: "FR", start: "2028-02-29" }
+    app.requestIdeas("ana", party)
+    answers = [() => reply(outfit([DRESS]))]
+    await app.runIdeas("ana")
+    expect(
+      lookups.slice(2).map((url) => url.searchParams.get("end_date"))
+    ).toEqual([2026, 2025, 2024, 2023, 2022].map((year) => `${year}-02-28`))
+    expect(view().ideas[0].day).toMatchObject({
+      date: "2028-02-29",
+      usual: true,
+    })
+
+    // This year's December 25 is too recent to be on record.
+    said = { ...said, start: "2027-12-25" }
+    lookups = []
+    app.requestIdeas("ana", { ...party, event: "Christmas" })
+    answers = [() => reply(outfit([DRESS]))]
+    await app.runIdeas("ana")
+    expect(lookups[2].searchParams.get("start_date")).toBe("2025-12-25")
+
+    archiveWorks = false
+    app.requestIdeas("ana", { ...party, event: "Christmas dinner" })
+    answers = [() => reply(outfit([DRESS]))]
+    await app.runIdeas("ana")
+    expect(view().ideas[0].day).toMatchObject({
+      weather: null,
+      missing: "tooFar",
+    })
+  })
+
+  it("plans a trip without dates, and no longer than two weeks", async () => {
+    said = { ...PLAIN, trip: true, city: "Paris", days: 30 }
+    app.requestIdeas("ana", { ...party, dates: null })
+    answers = [() => reply(outfit([DRESS], "Look", 14))]
+    await app.runIdeas("ana")
+    expect(sent[0].text).toContain("Build 14 clearly")
+    expect(sent[0].text).toContain("- Day 14, Paris, date not known\n")
+    expect(lookups).toEqual([])
+    expect(view().ideas[0].day).toMatchObject({ number: 14, date: null })
+
+    // Said outright, there is nothing to ask.
+    said = { ...said, days: 2, start: "2026-12-28" }
+    app.requestIdeas("ana", { ...party, event: "Two days from tomorrow" })
+    answers = [() => reply(outfit([TOP, JEANS], "Look", 1))]
+    await app.runIdeas("ana")
+    expect(view().ideas[0].day?.date).toBe("2026-12-28")
   })
 
   it("does not spend a call on what can't work", () => {

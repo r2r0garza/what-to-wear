@@ -1,6 +1,26 @@
 import type { AiErrorCode, CleanerId, ProviderId } from "./ai/types.ts"
 import type { IdeaRefusal } from "./ideas.ts"
 import type { Category, Dare, Formality } from "./categories.ts"
+import { PAST_YEARS } from "./dates.ts"
+import type { Day } from "./occasion.ts"
+import type { Sky } from "./weather.ts"
+
+const skies: Record<Sky, string> = {
+  clear: "clear",
+  cloudy: "cloudy",
+  fog: "fog",
+  drizzle: "drizzle",
+  rain: "rain",
+  snow: "snow",
+  storm: "thunderstorms",
+}
+
+const noForecast: Record<NonNullable<Day["missing"]>, string> = {
+  undated: "",
+  tooFar: "too early for a forecast",
+  location: "no forecast without a location",
+  failed: "the forecast didn't load",
+}
 
 /** Every word the app shows. Translate this file to translate the app. */
 export const strings = {
@@ -172,7 +192,40 @@ export const strings = {
       bold: "Surprise me",
     } satisfies Record<Dare, string>,
     weather: "Weather or setting",
-    weatherHint: "Chilly evening, partly outdoors",
+    weatherHint: "Partly outdoors, strong air conditioning",
+    weatherNote:
+      "The forecast is looked up for you, where you are or in the place you name.",
+    locating: "Checking where you are, for the weather.",
+    trip: {
+      title: "When is the trip?",
+      hint: "Forecasts reach about two weeks ahead. After that, you get the usual weather for those dates. Up to 14 days get an outfit.",
+      from: "First day",
+      to: "Last day",
+      plan: "Plan the outfits",
+      unknown: "I don't know yet",
+    },
+    /** The day a look is for, such as "Day 2 · Tue, Jan 5 · Paris · …". */
+    day: ({ number, date, place, weather, usual, missing }: Day) =>
+      [
+        number && `Day ${number}`,
+        date &&
+          new Date(date).toLocaleDateString("en", {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+            timeZone: "UTC",
+          }),
+        place,
+        weather
+          ? `${usual ? "usually " : ""}${skies[weather.sky]}, ${weather.low} to ${weather.high} °C`
+          : missing && noForecast[missing],
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    noLocation:
+      "To get the forecast, name your town, as in “date night in Monterrey”, or let this site use your location. Browsers only offer that on a secure address, one that starts with https.",
+    usualWeather: `Where it says “usually”, it's too early for a forecast. That weather is the average of the same dates over the last ${PAST_YEARS} years, so it can turn out different. Check the forecast again closer to the day.`,
+    weatherBy: "Weather data by Open-Meteo.com",
     style: "Always keep in mind",
     styleHint: "No high heels. I love color. I never tuck things in.",
     styleRemembered: "Remembered for next time.",
@@ -181,7 +234,7 @@ export const strings = {
     mustInclude: "Must include:",
     clearPins: "Clear",
     working: {
-      new: "Going through the closet. This can take a minute or two, and you can lock your phone.",
+      new: "Going through the closet. This can take a few minutes, and you can lock your phone.",
       more: "Digging deeper.",
       change: "Changing that look.",
     },

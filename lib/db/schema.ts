@@ -1,6 +1,7 @@
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 import { AI_ERRORS, CLEANERS, PROVIDERS } from "../ai/types.ts"
 import { CATEGORIES, DARES, FORMALITIES } from "../categories.ts"
+import type { Asked, Day, Occasion, Reading } from "../occasion.ts"
 
 const createdAt = () =>
   integer({ mode: "timestamp_ms" })
@@ -71,9 +72,16 @@ export const ideaRequests = sqliteTable("idea_requests", {
   // For "change": which idea, and what to do differently.
   ideaId: text(),
   change: text().notNull().default(""),
-  // "exhausted" means the AI found no further outfit worth showing.
+  // Only kept while the request is waiting, since it says where they are.
+  asked: text({ mode: "json" }).$type<Asked>(),
+  // What the AI understood of the event, kept while it needs their dates.
+  reading: text({ mode: "json" }).$type<Reading>(),
+  // What the ideas on screen are for. A newer request may still fail.
+  occasion: text({ mode: "json" }).$type<Occasion>(),
+  // "dates" means a trip's dates are needed first, and "exhausted" that the AI
+  // found no further outfit worth showing.
   status: text({
-    enum: ["idle", "pending", "exhausted", ...AI_ERRORS],
+    enum: ["idle", "pending", "dates", "exhausted", ...AI_ERRORS],
   }).notNull(),
   startedAt: integer({ mode: "timestamp_ms" }).notNull(),
 })
@@ -86,6 +94,8 @@ export const ideas = sqliteTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     event: text().notNull(),
+    // The day it is for, with its weather. Null on ideas from before that.
+    day: text({ mode: "json" }).$type<Day>(),
     // Main garment first. Not a foreign key: ideas outlive removed pieces.
     pieces: text({ mode: "json" }).$type<string[]>().notNull(),
     title: text().notNull(),
@@ -129,7 +139,7 @@ export const aiCalls = sqliteTable(
   {
     id: integer().primaryKey(),
     userId: text().references(() => users.id, { onDelete: "set null" }),
-    task: text({ enum: ["describe", "outfit", "clean"] }).notNull(),
+    task: text({ enum: ["describe", "read", "outfit", "clean"] }).notNull(),
     provider: text({ enum: PROVIDERS }).notNull(),
     model: text().notNull(),
     inputTokens: integer().notNull().default(0),

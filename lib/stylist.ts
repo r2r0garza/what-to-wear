@@ -2,6 +2,7 @@ import { z } from "zod"
 import { ask } from "./ai/index.ts"
 import type { Category, Dare } from "./categories.ts"
 import { contactSheets } from "./contact-sheet.ts"
+import type { Day } from "./occasion.ts"
 
 /** A piece the stylist may use. Samples have no photo. */
 export type WardrobePiece = {
@@ -16,6 +17,8 @@ export type WardrobePiece = {
 export type Outfit = {
   title: string
   pieces: string[]
+  /** Which day of a trip it is for. */
+  day: number | null
   why: string
   twist: string
   how: string
@@ -29,6 +32,12 @@ export type Brief = {
   wardrobe: WardrobePiece[]
   event: string
   weather: string
+  /** The days to dress for. Several only for a trip. */
+  days: Day[]
+  /** One outfit for each of these days of a trip, or else any number. */
+  daysToFill: number[]
+  /** Days of a trip that still have no outfit, when asking for more. */
+  daysLeft: number[]
   styleNotes: string
   dare: Dare
   pins: string[]
@@ -47,6 +56,8 @@ Rules:
 - An outfit must be complete and physically wearable: a dress, or a top and a bottom. Never two pairs of shoes. Add shoes, a layer and a bag or accessory when the wardrobe has suitable ones.
 - Never invent a piece the person does not own. If something is missing, say so in "gap".
 - Fit the dress code of the event and the weather.
+- "Usually" means the average of past years, not a forecast: allow for a colder, warmer or wetter day, for example with a layer.
+- When there is neither for a day, go by what is usual in that place at that time of year, and do not present it as a forecast.
 - Do not comment on the person's body.
 - Write to the person as "you", plainly, no hype. Call pieces by their names, never by their numbers.
 - The numbered pictures, when there are any, show the wardrobe. Each number is printed below its piece. Trust the pictures for color and shape.
@@ -66,6 +77,11 @@ const schema = z.object({
       pieces: z
         .array(z.number().int())
         .describe("Numbers of the pieces, main garment first"),
+      day: z
+        .number()
+        .int()
+        .nullable()
+        .describe("The number of the trip day it is for. Null when not a trip"),
       why: z.string().describe("Why it suits this event, at most 30 words"),
       twist: z
         .string()
@@ -109,6 +125,21 @@ const same = (a: string[], b: string[]) =>
 
 const cut = (text: string, max: number) => text.trim().slice(0, max)
 
+const forecastFor = ({ number, date, place, weather, usual, missing }: Day) =>
+  [
+    number && `Day ${number}`,
+    date &&
+      `${new Date(date).toLocaleDateString("en", { weekday: "long", timeZone: "UTC" })} ${date}`,
+    place,
+    weather
+      ? `${usual ? "usually " : ""}${weather.sky}, feels like ${weather.morning}°C in the morning, ${weather.afternoon}°C in the afternoon, ${weather.evening}°C in the evening${weather.rain === null ? "" : `, ${weather.rain}${usual ? `% of past years had` : `% chance of`} rain or snow`}`
+      : missing === "undated"
+        ? "date not known"
+        : "no forecast",
+  ]
+    .filter(Boolean)
+    .join(", ")
+
 const pastLooks = (heading: string, looks: PastLook[]) =>
   looks.length
     ? `\n${heading}\n${looks
@@ -122,10 +153,19 @@ export async function suggestOutfits(
   brief: Brief,
   signal: AbortSignal
 ): Promise<Outfit[]> {
-  const { wardrobe, pins, seen, count, change } = brief
+  const { wardrobe, pins, seen, count, change, days, daysToFill, daysLeft } =
+    brief
+  const isTrip = !change && days[0]?.number != null
   const number = (id: string) => wardrobe.findIndex((p) => p.id === id) + 1
   const numbers = (ids: string[]) => ids.map(number).filter(Boolean).join(" + ")
   const pick = (n: number) => wardrobe[n - 1]
+
+  /** On days of the trip, and no day twice when each needs one. */
+  const validDays = (given: (number | null)[]) =>
+    given.every((day) => days.some((d) => d.number === day)) &&
+    (!daysToFill.length ||
+      (given.every((day) => daysToFill.includes(day!)) &&
+        new Set(given).size === given.length))
 
   const sheets = wardrobe.some((p) => p.photo)
     ? await contactSheets(wardrobe.map((p) => p.photo))
@@ -135,11 +175,19 @@ export async function suggestOutfits(
     change
       ? "Redo one outfit."
       : `Build ${count} clearly different outfits. If the wardrobe does not allow that many good ones, return fewer.`
+  }${
+    isTrip
+      ? `\nThis is a trip. Say in "day" which day each outfit is for, and dress for that day's weather and plans. Go in order.${
+          daysToFill.length
+            ? ` Make one outfit for each of these days: ${daysToFill.join(", ")}.`
+            : ""
+        }${daysLeft.length ? ` These days have no outfit yet, so start there: ${daysLeft.join(", ")}.` : ""} Pack light: pieces may come back on other days, but not the same whole outfit.`
+      : ""
   }
 
 EVENT: ${brief.event}
 WEATHER OR SETTING: ${brief.weather || "not given"}
-KEEP IN MIND ALWAYS: ${brief.styleNotes || "nothing given"}
+${days.length ? `FORECAST:\n${days.map((day) => `- ${forecastFor(day)}`).join("\n")}\n` : ""}KEEP IN MIND ALWAYS: ${brief.styleNotes || "nothing given"}
 HOW ADVENTUROUS: ${DARE_TEXT[brief.dare]}
 ${pins.length ? `MUST INCLUDE in every outfit: ${pins.map(number).join(", ")}\n` : ""}
 WARDROBE (number | type | name | details | formality):
@@ -163,6 +211,7 @@ ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest somethin
     signal,
     isValid: ({ outfits }) =>
       outfits.length <= count &&
+      (!isTrip || validDays(outfits.map((o) => o.day))) &&
       outfits.every((outfit) => {
         const pieces = outfit.pieces.map(pick)
         return (
@@ -186,6 +235,7 @@ ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest somethin
     found.push({
       title: cut(outfit.title, 80),
       pieces,
+      day: isTrip ? outfit.day : null,
       why: cut(outfit.why, 400),
       twist: cut(outfit.twist, 400),
       how: cut(outfit.how, 400),
@@ -197,7 +247,7 @@ ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest somethin
 
 /** Pairs clothes up in order, without any taste. For the pretend AI. */
 function pretend(
-  { wardrobe, pins, seen, count, change }: Brief,
+  { wardrobe, pins, seen, count, change, days, daysToFill }: Brief,
   number: (id: string) => number
 ) {
   const of = (...categories: Category[]) =>
@@ -218,6 +268,7 @@ function pretend(
     .slice(0, count)
     .map((outfit, i) => ({
       pieces: outfit.map(number),
+      day: daysToFill[i] ?? days[i % days.length]?.number ?? null,
       why: "Made up by the pretend AI, so don't take it as advice.",
       twist: "Nothing here was chosen for style.",
       how: change ? `You asked for: ${change.request}` : "Wear it as it is.",

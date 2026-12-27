@@ -5,6 +5,13 @@ import { AiError } from "./ai/types.ts"
 import { DARES } from "./categories.ts"
 import { db } from "./db/index.ts"
 import { ideaRequests, ideas, users } from "./db/schema.ts"
+import {
+  needsDates,
+  planOccasion,
+  readRequest,
+  type Occasion,
+  type Reading,
+} from "./occasion.ts"
 import { readPhoto } from "./photos.ts"
 import { listPieces } from "./pieces.ts"
 import { SAMPLE_CLOTHES } from "./sample-clothes.ts"
@@ -15,6 +22,7 @@ import {
   type WardrobePiece,
 } from "./stylist.ts"
 
+// For "more ideas". How many there are at first depends on what was asked.
 const AT_A_TIME = 3
 // How many earlier outfits the stylist is told not to repeat.
 const REMEMBERED = 40
@@ -28,10 +36,24 @@ const settings = {
   pins: z.array(z.string().max(100)).max(20),
 }
 
+const rounded = (degrees: number) => Math.round(degrees * 100) / 100
+
 export const ideaInput = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("new"),
     event: z.string().trim().min(1).max(1500),
+    today: z.iso.date(),
+    // About a kilometer precise, which is plenty for the weather.
+    near: z
+      .object({
+        lat: z.number().min(-90).max(90).transform(rounded),
+        lon: z.number().min(-180).max(180).transform(rounded),
+      })
+      .nullable(),
+    dates: z
+      .object({ from: z.iso.date(), to: z.iso.date() })
+      .refine(({ from, to }) => from <= to)
+      .nullish(),
     ...settings,
   }),
   z.object({ kind: z.literal("more"), ...settings }),
@@ -62,6 +84,7 @@ const shownTo = (userId: string) =>
 const look = {
   id: ideas.id,
   event: ideas.event,
+  day: ideas.day,
   title: ideas.title,
   pieces: ideas.pieces,
   why: ideas.why,
@@ -116,6 +139,11 @@ export function ideasView(userId: string) {
       ideaId: request.ideaId,
       status: request.status,
       startedAt: request.startedAt.getTime(),
+      // What is known of a trip whose dates are needed.
+      trip:
+        request.status === "dates" && request.reading
+          ? { start: request.reading.start, days: request.reading.days }
+          : null,
     },
     // Rejected ones too, so that can be undone until new ideas replace them.
     ideas: db()
@@ -206,6 +234,18 @@ export function requestIdeas(
     pins: pinned.map((p) => p.id),
     ideaId: input.kind === "change" ? input.ideaId : null,
     change: input.kind === "change" ? input.change : "",
+    asked:
+      input.kind === "new"
+        ? { today: input.today, near: input.near, dates: input.dates }
+        : null,
+    // With the dates filled in, there is no need to read the event again.
+    reading:
+      input.kind === "new" &&
+      input.dates !== undefined &&
+      last?.status === "dates" &&
+      last.event === event
+        ? last.reading
+        : null,
     status: "pending" as const,
     startedAt: new Date(),
   }
@@ -226,17 +266,36 @@ export function stopIdeas(userId: string) {
   if (request?.status !== "pending") return
   db()
     .update(ideaRequests)
-    .set({ status: "idle" })
+    .set({ status: "idle", asked: null })
     .where(eq(ideaRequests.userId, userId))
     .run()
   running.get(request.runId)?.abort()
 }
 
+type Request = NonNullable<ReturnType<typeof requestOf>>
+
+/** What the ideas are for, or what is known of a trip that needs its dates. */
+async function understand(
+  { userId, kind, event, asked, reading, occasion }: Request,
+  signal: AbortSignal
+): Promise<Occasion | { needsDates: Reading } | null> {
+  // The ideas on screen may include one brought back from another event.
+  if (kind !== "new" || !asked) {
+    return occasion?.event === event ? occasion : null
+  }
+  const said =
+    reading ?? (await readRequest(userId, event, asked.today, signal))
+  if (needsDates(said, asked)) return { needsDates: said }
+  return planOccasion(event, said, asked, signal)
+}
+
 async function findIdeas(
-  request: NonNullable<ReturnType<typeof requestOf>>,
+  request: Request,
+  occasion: Occasion | null,
   signal: AbortSignal
 ) {
   const { userId, kind, event, pins } = request
+  const view = ideasView(userId)
   const wardrobe: WardrobePiece[] = await Promise.all(
     wearable(userId).map(async (p) => ({
       ...p,
@@ -251,7 +310,12 @@ async function findIdeas(
   // for. It only has to differ from the look being changed.
   const changing = kind === "change"
   const seen = db()
-    .select({ id: ideas.id, pieces: ideas.pieces, title: ideas.title })
+    .select({
+      id: ideas.id,
+      pieces: ideas.pieces,
+      title: ideas.title,
+      day: ideas.day,
+    })
     .from(ideas)
     .where(
       and(
@@ -277,24 +341,52 @@ async function findIdeas(
           event: event.slice(0, 100),
           pieces: pieces.flatMap((id) => names.get(id) || []),
         }))
-  return suggestOutfits(
+  const days = changing
+    ? seen[0].day
+      ? [seen[0].day]
+      : []
+    : (occasion?.days ?? [])
+  const count = changing
+    ? 1
+    : kind === "new" && occasion
+      ? occasion.count
+      : AT_A_TIME
+  const dayByDay = kind === "new" && occasion?.trip && count === days.length
+  const dressed = view.ideas
+    .filter((idea) => idea.event === event && !idea.rejectedAt)
+    .map((idea) => idea.day?.number)
+  const outfits = await suggestOutfits(
     userId,
     {
       wardrobe,
       event,
       weather: request.weather,
-      styleNotes: ideasView(userId).styleNotes,
+      days,
+      daysToFill: dayByDay ? days.map((day) => day.number!) : [],
+      daysLeft:
+        kind === "more" && occasion?.trip
+          ? days.flatMap(({ number }) =>
+              number && !dressed.includes(number) ? number : []
+            )
+          : [],
+      styleNotes: view.styleNotes,
       dare: request.dare,
       // One may have gone to the laundry since.
       pins: pins.filter((id) => wardrobe.some((p) => p.id === id)),
       seen: seen.map((idea) => idea.pieces),
       liked: taste(savedBy(userId).limit(LIKED).all()),
       disliked: taste(rejectedBy(userId).limit(DISLIKED).all()),
-      count: changing ? 1 : AT_A_TIME,
+      count,
       change: changing ? { ...seen[0], request: request.change } : undefined,
     },
     signal
   )
+  return outfits
+    .toSorted((a, b) => (a.day ?? 0) - (b.day ?? 0))
+    .map(({ day, ...outfit }) => ({
+      ...outfit,
+      day: days.find((d) => d.number === day) ?? days[0] ?? null,
+    }))
 }
 
 /**
@@ -310,7 +402,8 @@ export async function runIdeas(userId: string) {
 
   // Only while this run is still the one being waited for.
   const finish = (
-    status: (typeof ideaRequests.$inferSelect)["status"],
+    status: Request["status"],
+    keep: Partial<Pick<Request, "reading" | "occasion">> = {},
     save?: (
       tx: Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0]
     ) => void
@@ -318,7 +411,7 @@ export async function runIdeas(userId: string) {
     db().transaction((tx) => {
       const { changes } = tx
         .update(ideaRequests)
-        .set({ status })
+        .set({ status, asked: null, ...keep })
         .where(
           and(eq(ideaRequests.runId, runId), eq(ideaRequests.status, "pending"))
         )
@@ -327,9 +420,13 @@ export async function runIdeas(userId: string) {
     })
 
   try {
-    const found = await findIdeas(request, controller.signal)
+    const occasion = await understand(request, controller.signal)
+    if (occasion && "needsDates" in occasion) {
+      return finish("dates", { reading: occasion.needsDates })
+    }
+    const found = await findIdeas(request, occasion, controller.signal)
     if (!found.length) return finish("exhausted")
-    finish("idle", (tx) => {
+    finish("idle", kind === "new" ? { occasion } : {}, (tx) => {
       const shown = tx.select().from(ideas).where(shownTo(userId)).all()
       const replaced = shown.find((idea) => idea.id === ideaId)
       if (kind !== "more") {
