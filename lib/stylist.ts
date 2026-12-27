@@ -54,7 +54,12 @@ export type Brief = {
   /** Outfits already suggested for this event, or turned down for any. */
   seen: string[][]
   count: number
-  change?: { title: string; pieces: string[]; request: string }
+  change?: {
+    title: string
+    pieces: string[]
+    request: string
+    builtAround: string[]
+  }
 }
 
 const SYSTEM = `You are a warm, sharp personal stylist inside a wardrobe app. You build outfits using ONLY pieces from the person's own wardrobe.
@@ -218,7 +223,7 @@ ${wardrobe
   .join("\n")}
 ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest something new):", brief.liked)}${pastLooks("LOOKS THEY TURNED DOWN (stay away from similar ones):", brief.disliked)}${seen.length ? `\nAlready suggested, do not repeat: ${seen.map(numbers).filter(Boolean).join("; ")}\n` : ""}${
     change
-      ? `\nCHANGE THIS OUTFIT: ${change.title} (${numbers(change.pieces)}). The person asks: ${change.request}\nKeep what they did not object to. Return exactly one outfit, or none if the wardrobe cannot do it.\n`
+      ? `\nCHANGE THIS OUTFIT: ${change.title} (${numbers(change.pieces)}). The person asks: ${change.request}\n${change.builtAround.length ? `It was built around ${numbers(change.builtAround)}, so that stays unless what they ask means otherwise. ` : ""}Keep what they did not object to. Return exactly one outfit, or none if the wardrobe cannot do it.\n`
       : ""
   }`
 

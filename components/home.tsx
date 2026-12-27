@@ -32,13 +32,29 @@ export function Home({
   canClean: boolean
 }) {
   const all: AnyPiece[] = pieces.length ? pieces : SAMPLE_CLOTHES
-  const [pins, setPins] = useState(stylist.request?.pins ?? [])
+  const { request } = stylist
+  const waiting =
+    request?.kind === "new" && ["pending", "dates"].includes(request.status)
+  const [pins, setPins] = useState(waiting ? request.pins : [])
+  const [weather, setWeather] = useState(waiting ? request.weather : "")
+  // Both are for one event. Once its ideas are there, they leave the form,
+  // unless they were changed while waiting.
+  const answered =
+    request?.kind === "new" && request.status === "idle"
+      ? request.startedAt
+      : null
+  const [cleared, setCleared] = useState(answered)
+  if (request && answered && answered !== cleared) {
+    setCleared(answered)
+    setPins(pins.filter((id) => !request.pins.includes(id)))
+    if (weather.trim() === request.weather) setWeather("")
+  }
   // A pinned piece may have been removed, or gone to the laundry.
   const pinned = all.filter((p) => p.available && pins.includes(p.id))
   const formRef = useRef<HTMLTextAreaElement>(null)
 
   useRefreshWhile(
-    stylist.request?.status === "pending" ||
+    request?.status === "pending" ||
       pieces.some((p) => [p.describeStatus, p.cleanStatus].includes("pending"))
   )
 
@@ -63,6 +79,8 @@ export function Home({
         view={stylist}
         all={all}
         pinned={pinned}
+        weather={weather}
+        onWeather={setWeather}
         onClearPins={() => setPins([])}
         formRef={formRef}
       />

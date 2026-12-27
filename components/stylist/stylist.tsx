@@ -44,18 +44,21 @@ export function Stylist({
   view,
   all,
   pinned,
+  weather,
+  onWeather,
   onClearPins,
   formRef,
 }: {
   view: IdeasView
   all: AnyPiece[]
   pinned: AnyPiece[]
+  weather: string
+  onWeather: (weather: string) => void
   onClearPins: () => void
   formRef: React.RefObject<HTMLTextAreaElement | null>
 }) {
   const { request } = view
   const [event, setEventText] = useState(request?.event ?? "")
-  const [weather, setWeather] = useState(request?.weather ?? "")
   const [dare, setDare] = useState<Dare>(request?.dare ?? "fresh")
   const [showOptions, setShowOptions] = useState(false)
   const [styleNote, setStyleNote] = useState(t.styleRemembered)
@@ -77,6 +80,11 @@ export function Stylist({
   // Sample outfits go once there are real clothes.
   const ideas = view.ideas.filter((idea) =>
     idea.pieces.some((id) => all.some((p) => p.id === id))
+  )
+
+  // What "more ideas" keeps to.
+  const builtAround = all.filter(
+    (p) => p.available && view.brief?.pins.includes(p.id)
   )
 
   // Goes to the first new idea when an answer comes in.
@@ -109,15 +117,18 @@ export function Stylist({
       let input: object = what
       if (what.kind === "new") {
         setLocating(true)
-        input = { ...what, today: today(), near: await whereabouts() }
+        input = {
+          ...what,
+          weather,
+          pins: pinned.map((p) => p.id),
+          today: today(),
+          near: await whereabouts(),
+        }
         setLocating(false)
       }
-      const refusal = await askForIdeas({
-        ...input,
-        weather,
-        dare,
-        pins: pinned.map((p) => p.id),
-      }).catch(() => "failed" as const)
+      const refusal = await askForIdeas({ ...input, dare }).catch(
+        () => "failed" as const
+      )
       if (refusal === "failed") setProblem(strings.aiErrors.failed)
       else if (refusal) setProblem(t.refusals[refusal])
     })
@@ -134,7 +145,8 @@ export function Stylist({
           <Seconds key={startedAt} since={startedAt} />
         </>
       )
-    if (status === "dates") return "" // Its own card asks for them.
+    // A trip's dates have their own card.
+    if (status === "dates" || status === "stopped") return ""
     if (status === "exhausted") return t.exhausted[kind]
     if (status !== "idle") return strings.aiErrors[status]
     return arrived && !sending && ideas.length ? t.ready : ""
@@ -251,7 +263,7 @@ export function Stylist({
                   maxLength={200}
                   placeholder={t.weatherHint}
                   value={weather}
-                  onChange={(e) => setWeather(e.target.value)}
+                  onChange={(e) => onWeather(e.target.value)}
                 />
                 <FieldDescription>{t.weatherNote}</FieldDescription>
               </Field>
@@ -329,6 +341,21 @@ export function Stylist({
           <h2 id="ideas-title" className="text-[clamp(26px,4vw,34px)]">
             {t.ideas}
           </h2>
+          {(builtAround.length > 0 || view.brief?.weather) && (
+            <ul className="-mt-3 max-w-2xl wrap-anywhere">
+              {builtAround.length > 0 && (
+                <li>
+                  <strong>{t.builtAround}</strong>{" "}
+                  {builtAround.map(pieceName).join(", ")}
+                </li>
+              )}
+              {view.brief?.weather && (
+                <li>
+                  <strong>{t.weather}:</strong> {view.brief.weather}
+                </li>
+              )}
+            </ul>
+          )}
           {ideas.some((idea) => idea.day?.missing === "location") && (
             <p className="-mt-3 max-w-2xl">{t.noLocation}</p>
           )}

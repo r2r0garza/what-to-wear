@@ -31,11 +31,7 @@ const REMEMBERED = 40
 const LIKED = 8
 const DISLIKED = 12
 
-const settings = {
-  weather: z.string().trim().max(200),
-  dare: z.enum(DARES),
-  pins: z.array(z.string().max(100)).max(20),
-}
+const dare = z.enum(DARES)
 
 const rounded = (degrees: number) => Math.round(degrees * 100) / 100
 
@@ -55,14 +51,16 @@ export const ideaInput = z.discriminatedUnion("kind", [
       .object({ from: z.iso.date(), to: z.iso.date() })
       .refine(({ from, to }) => from <= to)
       .nullish(),
-    ...settings,
+    weather: z.string().trim().max(200),
+    pins: z.array(z.string().max(100)).max(20),
+    dare,
   }),
-  z.object({ kind: z.literal("more"), ...settings }),
+  z.object({ kind: z.literal("more"), dare }),
   z.object({
     kind: z.literal("change"),
     ideaId: z.string().max(100),
     change: z.string().trim().min(1).max(300),
-    ...settings,
+    dare,
   }),
 ])
 export type IdeaInput = z.infer<typeof ideaInput>
@@ -116,7 +114,7 @@ export const rejectedLooks = (userId: string) => rejectedBy(userId).all()
 
 const latestIdea = (userId: string) =>
   db()
-    .select({ event: ideas.event })
+    .select({ event: ideas.event, brief: ideas.brief })
     .from(ideas)
     .where(eq(ideas.userId, userId))
     .orderBy(desc(ideas.createdAt))
@@ -156,6 +154,8 @@ export function ideasView(userId: string) {
       .where(shownTo(userId))
       .orderBy(asc(ideas.position))
       .all(),
+    // What "more ideas" goes by.
+    brief: latestIdea(userId)?.brief ?? null,
     savedCount: savedLooks(userId).length,
     rejectedCount: rejectedLooks(userId).length,
   }
@@ -214,21 +214,23 @@ export function requestIdeas(
 ): IdeaRefusal | null {
   const last = requestOf(userId)
   if (last?.status === "pending") return "busy"
-  // Ideas on screen keep their own event, even if a newer request failed.
-  const event =
+  // Ideas on screen keep what they were for, even if a newer request failed.
+  const about =
     input.kind === "new"
-      ? input.event
+      ? { event: input.event, brief: input }
       : input.kind === "more"
-        ? latestIdea(userId)?.event
+        ? latestIdea(userId)
         : db()
-            .select({ event: ideas.event })
+            .select({ event: ideas.event, brief: ideas.brief })
             .from(ideas)
             .where(and(shownTo(userId), eq(ideas.id, input.ideaId)))
-            .get()?.event
-  if (!event) return "gone"
+            .get()
+  if (!about) return "gone"
+  const { event } = about
+  const { weather, pins } = about.brief ?? { weather: "", pins: [] }
 
   const pieces = wearable(userId)
-  const pinned = pieces.filter((p) => input.pins.includes(p.id))
+  const pinned = pieces.filter((p) => pins.includes(p.id))
   if (!isComplete(pieces)) return "incomplete"
   if (countShoes(pinned) > 1) return "shoes"
 
@@ -236,7 +238,7 @@ export function requestIdeas(
     runId: randomUUID(),
     kind: input.kind,
     event,
-    weather: input.weather,
+    weather,
     dare: input.dare,
     pins: pinned.map((p) => p.id),
     ideaId: input.kind === "change" ? input.ideaId : null,
@@ -273,7 +275,7 @@ export function stopIdeas(userId: string) {
   if (request?.status !== "pending") return
   db()
     .update(ideaRequests)
-    .set({ status: "idle", asked: null })
+    .set({ status: "stopped", asked: null })
     .where(eq(ideaRequests.userId, userId))
     .run()
   running.get(request.runId)?.abort()
@@ -301,7 +303,7 @@ async function findIdeas(
   occasion: Occasion | null,
   signal: AbortSignal
 ) {
-  const { userId, kind, event, pins } = request
+  const { userId, kind, event } = request
   const view = ideasView(userId)
   const wardrobe: WardrobePiece[] = await Promise.all(
     wearable(userId).map(async (p) => ({
@@ -335,6 +337,8 @@ async function findIdeas(
     .orderBy(desc(ideas.createdAt))
     .limit(REMEMBERED)
     .all()
+  // One may have gone to the laundry since.
+  const pins = request.pins.filter((id) => wardrobe.some((p) => p.id === id))
   // Names, since some of these pieces may be in the laundry. A change follows
   // what was asked, not what was liked before.
   const names = new Map(listPieces(userId).map((p) => [p.id, p.name]))
@@ -379,13 +383,15 @@ async function findIdeas(
       styleNotes: view.styleNotes,
       styleAnswers: view.styleAnswers ?? {},
       dare: request.dare,
-      // One may have gone to the laundry since.
-      pins: pins.filter((id) => wardrobe.some((p) => p.id === id)),
+      // A change may ask to take one off.
+      pins: changing ? [] : pins,
       seen: seen.map((idea) => idea.pieces),
       liked: taste(savedBy(userId).limit(LIKED).all()),
       disliked: taste(rejectedBy(userId).limit(DISLIKED).all()),
       count,
-      change: changing ? { ...seen[0], request: request.change } : undefined,
+      change: changing
+        ? { ...seen[0], request: request.change, builtAround: pins }
+        : undefined,
     },
     signal
   )
@@ -460,6 +466,7 @@ export async function runIdeas(userId: string) {
             id: randomUUID(),
             userId,
             event,
+            brief: { weather: request.weather, pins: request.pins },
             position: first + i,
           }))
         )

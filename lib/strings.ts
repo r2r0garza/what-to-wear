@@ -261,6 +261,7 @@ export const strings = {
       shoes: "Only one pair of shoes fits in an outfit. Take one off the list.",
     } satisfies Record<IdeaRefusal | "invalid", string>,
     ideas: "Try one of these",
+    builtAround: "Built around:",
     twist: "The unexpected part",
     how: "How to wear it",
     gap: (item: string) => `Would finish it off: ${item}`,

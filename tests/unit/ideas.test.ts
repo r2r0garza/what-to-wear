@@ -252,6 +252,49 @@ describe("with a small closet", () => {
     expect(view().ideas).toHaveLength(1)
   })
 
+  it("keeps to what the ideas on screen were built around", async () => {
+    const pinsLine = "MUST INCLUDE in every outfit: 1\n"
+    const more = async (...pieces: number[]) => {
+      sent = []
+      expect(app.requestIdeas("ana", { kind: "more", dare: "easy" })).toBeNull()
+      answers = [() => reply(outfit(pieces))]
+      await app.runIdeas("ana")
+      expect(view().request?.status).toBe("idle")
+      expect(sent[0].text).toContain(pinsLine)
+      expect(sent[0].text).toContain("WEATHER OR SETTING: Snow")
+    }
+    app.requestIdeas("ana", { ...party, weather: "Snow", pins: [ids.dress] })
+    answers = [() => reply(outfit([DRESS]))]
+    await app.runIdeas("ana")
+    expect(view().brief).toEqual({ weather: "Snow", pins: [ids.dress] })
+
+    // A newer request that came to nothing doesn't count.
+    app.requestIdeas("ana", { ...party, event: "Gym", pins: [ids.top] })
+    app.stopIdeas("ana")
+    await more(DRESS, 4)
+
+    // A change may take the piece off, and more ideas still have it.
+    sent = []
+    app.requestIdeas("ana", {
+      kind: "change",
+      ideaId: view().ideas[0].id,
+      change: "No dress",
+      dare: "easy",
+    })
+    answers = [() => reply(outfit([TOP, JEANS]))]
+    await app.runIdeas("ana")
+    expect(sent[0].text).not.toContain("MUST INCLUDE")
+    expect(sent[0].text).toContain("It was built around 1, so that stays")
+    expect(view().ideas[0].pieces).toEqual([ids.top, ids.jeans])
+    await more(DRESS, 5)
+
+    // The next event starts afresh.
+    app.requestIdeas("ana", { ...party, event: "Lunch" })
+    answers = [() => reply(outfit([DRESS]))]
+    await app.runIdeas("ana")
+    expect(view().brief).toEqual({ weather: "", pins: [] })
+  })
+
   it("adds more, drops repeats, and says when there is nothing new", async () => {
     app.requestIdeas("ana", party)
     answers = [() => reply(outfit([DRESS]))]
@@ -416,7 +459,7 @@ describe("with a small closet", () => {
     await vi.waitFor(() => expect(sent).toHaveLength(1))
     app.stopIdeas("ana")
     await run
-    expect(view().request?.status).toBe("idle")
+    expect(view().request?.status).toBe("stopped")
     expect(view().ideas).toEqual([])
     // Not tried a second time, and nothing alarming in the log.
     expect(sent).toHaveLength(1)

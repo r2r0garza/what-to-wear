@@ -84,7 +84,7 @@ export const ideaRequests = sqliteTable("idea_requests", {
   // "dates" means a trip's dates are needed first, and "exhausted" that the AI
   // found no further outfit worth showing.
   status: text({
-    enum: ["idle", "pending", "dates", "exhausted", ...AI_ERRORS],
+    enum: ["idle", "pending", "stopped", "dates", "exhausted", ...AI_ERRORS],
   }).notNull(),
   startedAt: integer({ mode: "timestamp_ms" }).notNull(),
 })
@@ -97,6 +97,8 @@ export const ideas = sqliteTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     event: text().notNull(),
+    // What else was asked, for "more ideas". Null on ideas from before that.
+    brief: text({ mode: "json" }).$type<{ weather: string; pins: string[] }>(),
     // The day it is for, with its weather. Null on ideas from before that.
     day: text({ mode: "json" }).$type<Day>(),
     // Main garment first. Not a foreign key: ideas outlive removed pieces.
