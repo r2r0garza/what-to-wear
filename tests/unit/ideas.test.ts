@@ -603,6 +603,38 @@ describe("with a small closet", () => {
     expect(view().ideas[0].day?.date).toBe("2026-12-28")
   })
 
+  it("tells the stylist what they answered, and nothing they skipped", async () => {
+    const ask = async (event: string) => {
+      sent = []
+      app.requestIdeas("ana", { ...party, event })
+      answers = [() => reply(outfit([DRESS]))]
+      await app.runIdeas("ana")
+      return sent[0].text
+    }
+    expect(view().styleAnswers).toBeNull()
+    expect(await ask("One")).not.toContain("ABOUT THE PERSON")
+
+    app.saveStyleAnswers("ana", {
+      clothes: ["womens"],
+      sweater: ["22"],
+      taste: ["classic", "other:Like a 70s film"],
+      heels: ["low"],
+      // From when they had chosen men's clothes.
+      shorts: ["28"],
+    })
+    expect(await ask("Two")).toContain(
+      `ABOUT THE PERSON:
+- Whose clothes do you mostly wear? Women's
+- Below what temperature do you put on a sweater? 22 °C
+- How do you like to dress? Classic, Like a 70s film
+- How do you feel about heels? Low or block heels only
+KEEP IN MIND ALWAYS: `
+    )
+
+    app.saveStyleAnswers("ana", {})
+    expect(await ask("Three")).not.toContain("ABOUT THE PERSON")
+  })
+
   it("does not spend a call on what can't work", () => {
     expect(
       app.requestIdeas("ana", { ...party, pins: [ids.heels, ids.boots] })

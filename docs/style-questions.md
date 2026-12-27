@@ -1,4 +1,4 @@
-# Style questions (draft, not built yet)
+# Style questions
 
 A short questionnaire that teaches the stylist about each person, so she doesn't
 have to press "Change it" and ask for a sweater every time.
@@ -16,17 +16,20 @@ Decided:
 - The temperature questions come first. They replace "do you get cold easily?",
   which means something different to everyone.
 
-Suggested, still to confirm:
+Built this way, to confirm by using it:
 
 - **When:** offered once, before the first outfit ideas. Skipping it hides the
   offer. After that it is a link next to "Always keep in mind", and in the menu.
 - **How:** one question per screen, answered by tapping, with **Skip** always
-  visible. Nine questions, or twelve for "Both".
+  visible. Ten questions for women's clothes, nine
+  for men's, or thirteen for "Both" or "Other".
 - **Where the answers go:** saved on their own and shown as a short summary next
   to "Always keep in mind". If they were written into that box, changing an
   answer later could overwrite her own notes. The AI gets both.
 - **Who wins:** what she types for an event, then her own notes, then these
   answers. "I want to wear heels tonight" beats "I never wear heels".
+- **"Other" on every question:** opens a box for an answer in her own words, which
+  the AI reads as written. For "Whose clothes", it leads to all the questions.
 - **Skipped means unknown.** The AI is told nothing about it, and doesn't guess.
 
 ## 1. Which questions to ask
@@ -40,7 +43,7 @@ all of them. Skipping it gives only the ones for everyone.
 
 ### Temperature
 
-Answers: 25 °C · 22 °C · 19 °C · 16 °C · 13 °C · 10 °C · Colder than that · Never
+Answers: 25 °C · 22 °C · 19 °C · 16 °C · 13 °C · 10 °C · Only colder than 10 °C · Never
 
 1. **Below what temperature do you put on a sweater?**
 2. **Below what temperature do you put on a jacket?**
@@ -61,10 +64,13 @@ evening.
 
 6. **How do you feel about heels?**
    Love them · Low or block heels only · Only for special events · Never
-7. **How often would you wear a dress or a skirt?**
+7. **How often would you wear a dress?**
    Any day · Mostly for events · Hardly ever · Never
-8. **Below what temperature do you want your legs covered?**
-   Same answers as the sweater, plus "Always".
+8. **How often would you wear a skirt?**
+   Same answers as the dress.
+9. **Below what temperature do you want your legs covered?**
+   Same answers as the sweater, plus "Always". Covered doesn't mean trousers: the
+   stylist is told that a long dress or skirt, or tights, count too.
 
 ## 4. Men's clothes
 

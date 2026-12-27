@@ -3,6 +3,7 @@ import type { IdeaRefusal } from "./ideas.ts"
 import type { Category, Dare, Formality } from "./categories.ts"
 import { PAST_YEARS } from "./dates.ts"
 import type { Day } from "./occasion.ts"
+import type { QuestionId, QUESTIONS } from "./style-questions.ts"
 import type { Sky } from "./weather.ts"
 
 const skies: Record<Sky, string> = {
@@ -21,6 +22,18 @@ const noForecast: Record<NonNullable<Day["missing"]>, string> = {
   location: "no forecast without a location",
   failed: "the forecast didn't load",
 }
+
+const colder = {
+  25: "25 °C",
+  22: "22 °C",
+  19: "19 °C",
+  16: "16 °C",
+  13: "13 °C",
+  10: "10 °C",
+  colder: "Only colder than 10 °C",
+}
+
+const warmer = { 22: "22 °C", 25: "25 °C", 28: "28 °C", 31: "31 °C" }
 
 /** Every word the app shows. Translate this file to translate the app. */
 export const strings = {
@@ -269,6 +282,143 @@ export const strings = {
     undo: "Undo",
     undoLabel: (title: string) => `Undo turning down ${title}`,
     notDone: "That didn't save. Try again.",
+  },
+
+  style: {
+    title: "Your style",
+    intro:
+      "Your stylist goes by these answers. Tap one to change it, whenever you like.",
+    offerTitle: "Help your stylist get to know you",
+    offer:
+      "A few quick questions, such as when you reach for a sweater. Skip any you like.",
+    start: "Answer the questions",
+    notNow: "Not now",
+    edit: "Change your answers",
+    progress: (n: number, of: number) => `Question ${n} of ${of}`,
+    upTo: (n: number) => `Choose up to ${n}.`,
+    feelsLike: "Go by what it feels like outside.",
+    previous: "Back",
+    skip: "Skip",
+    next: "Next",
+    done: "Done",
+    clear: "Clear my answer",
+    skipped: "Not answered",
+    other: "Other",
+    otherLabel: "Your answer",
+    notSaved: "That didn't save. Check your connection and try again.",
+    // The stylist reads each question with its answers, so they have to make
+    // sense together. "short" is for the summary.
+    questions: {
+      clothes: {
+        ask: "Whose clothes do you mostly wear?",
+        short: "Clothes",
+        answers: { womens: "Women's", mens: "Men's", both: "Both" },
+      },
+      sweater: {
+        ask: "Below what temperature do you put on a sweater?",
+        short: "Sweater below",
+        answers: { ...colder, never: "Never" },
+      },
+      jacket: {
+        ask: "Below what temperature do you put on a jacket?",
+        short: "Jacket below",
+        answers: { ...colder, never: "Never" },
+      },
+      layers: {
+        ask: "Below what temperature do you wear both, a sweater and a jacket?",
+        short: "Sweater and jacket below",
+        answers: { ...colder, never: "Never" },
+      },
+      hot: {
+        ask: "Above what temperature is it too hot for long sleeves?",
+        short: "Too hot for long sleeves above",
+        answers: { ...warmer, never: "It never is" },
+      },
+      taste: {
+        ask: "How do you like to dress?",
+        short: "Style",
+        answers: {
+          relaxed: "Relaxed",
+          classic: "Classic",
+          elegant: "Elegant",
+          sporty: "Sporty",
+          romantic: "Romantic",
+          edgy: "Edgy",
+          minimal: "Minimal",
+          colorful: "Colorful",
+        },
+      },
+      heels: {
+        ask: "How do you feel about heels?",
+        short: "Heels",
+        answers: {
+          love: "Love them",
+          low: "Low or block heels only",
+          events: "Only for special events",
+          never: "Never",
+        },
+      },
+      dresses: {
+        ask: "How often would you wear a dress?",
+        short: "Dresses",
+        answers: {
+          any: "Any day",
+          events: "Mostly for events",
+          hardly: "Hardly ever",
+          never: "Never",
+        },
+      },
+      skirts: {
+        ask: "How often would you wear a skirt?",
+        short: "Skirts",
+        answers: {
+          any: "Any day",
+          events: "Mostly for events",
+          hardly: "Hardly ever",
+          never: "Never",
+        },
+      },
+      legs: {
+        ask: "Below what temperature do you want your legs covered?",
+        short: "Legs covered below",
+        answers: { ...colder, always: "Always", never: "Never" },
+      },
+      shirts: {
+        ask: "How do you like to wear a button-up shirt?",
+        short: "Button-up shirts, tucked in or not",
+        answers: {
+          in: "Tucked in",
+          out: "Untucked",
+          depends: "Depends on the event",
+          never: "I don't wear them",
+        },
+      },
+      blazer: {
+        ask: "When would you wear a blazer or a suit?",
+        short: "Blazer or suit",
+        answers: {
+          any: "Any chance I get",
+          events: "Work and events",
+          must: "Only if I have to",
+          never: "Never",
+        },
+      },
+      shorts: {
+        ask: "Above what temperature do you wear shorts?",
+        short: "Shorts above",
+        answers: {
+          ...warmer,
+          beach: "Only at the beach or at home",
+          never: "Never",
+        },
+      },
+    } satisfies {
+      [Id in QuestionId]: {
+        ask: string
+        short: string
+        answers: Record<(typeof QUESTIONS)[Id]["answers"][number], string>
+      }
+    },
   },
 
   looks: {

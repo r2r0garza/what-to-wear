@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `style_answers` text;

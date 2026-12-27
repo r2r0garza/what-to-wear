@@ -310,6 +310,168 @@ test("cleans up new photos and keeps the real ones", async ({ page }) => {
   await expect(page.getByText("Saved and connected")).toBeVisible()
 })
 
+test("asks about their style once, and lets them change it", async ({
+  page,
+}) => {
+  const user = `style-${test.info().project.name}`
+  createAccount(user)
+  await signIn(page, user)
+  const offer = page.getByRole("heading", { name: "Help your stylist" })
+  await expect(offer).toBeVisible()
+  await offer.scrollIntoViewIfNeeded()
+  await shot(page, "style-offer")
+  await page.getByRole("link", { name: "Answer the questions" }).click()
+
+  await expect(page).toHaveURL(/\/style$/)
+  const question = page.getByRole("heading", { level: 2 })
+  const tap = (name: string) => page.getByRole("button", { name }).click()
+  const answer = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click()
+  await expect(question).toHaveText("Whose clothes do you mostly wear?")
+  await answer("Women's")
+  await expect(question).toContainText("put on a sweater")
+  await expect(question).toBeFocused()
+  await expect(page.getByText("Question 2 of 10")).toBeVisible()
+  await shot(page, "style-question")
+  await answer("22 °C")
+  await expect(question).toContainText("put on a jacket")
+  await tap("Skip")
+  await expect(question).toContainText("both, a sweater and a jacket")
+  // Back shows the answer, and Next keeps it.
+  await tap("Back")
+  await tap("Back")
+  await expect(
+    page.getByRole("button", { name: "22 °C", exact: true })
+  ).toHaveAttribute("aria-pressed", "true")
+  await tap("Next")
+  await tap("Skip")
+  await answer("16 °C")
+  await tap("Skip")
+  await expect(question).toContainText("How do you like to dress?")
+  for (const style of ["Relaxed", "Classic", "Edgy"]) await answer(style)
+  await expect(page.getByRole("button", { name: "Minimal" })).toBeDisabled()
+  await shot(page, "style-taste")
+  await tap("Next")
+  await answer("Low or block heels only")
+  await expect(question).toHaveText("How often would you wear a dress?")
+  await answer("Mostly for events")
+  await expect(question).toHaveText("How often would you wear a skirt?")
+  await shot(page, "style-skirts")
+  await answer("Hardly ever")
+  await expect(question).toContainText("legs covered")
+  await tap("Skip")
+
+  // At the end, and on later visits, every answer can be changed.
+  const jacket = page.getByRole("button", { name: "put on a jacket" })
+  await expect(jacket).toContainText("Not answered")
+  await shot(page, "style-list")
+  await page.reload()
+  await jacket.click()
+  await answer("19 °C")
+  await expect(jacket).toContainText("19 °C")
+  // Leaving a question with Back changes nothing.
+  const taste = page.getByRole("button", { name: "like to dress" })
+  await taste.click()
+  await answer("Edgy")
+  await tap("Back")
+  await expect(taste).toContainText("Relaxed, Classic, Edgy")
+  await page.getByRole("button", { name: "about heels" }).click()
+  await tap("Clear my answer")
+  await expect(page.getByRole("button", { name: "about heels" })).toContainText(
+    "Not answered"
+  )
+  await tap("Done")
+
+  await expect(page.getByText("Sweater below: 22 °C")).toContainText(
+    "Jacket below: 19 °C · Sweater and jacket below: 16 °C · Style: Relaxed, Classic, Edgy · Dresses: Mostly for events · Skirts: Hardly ever"
+  )
+  await expect(offer).toBeHidden()
+  await page.getByText("Sweater below: 22 °C").scrollIntoViewIfNeeded()
+  await shot(page, "style-summary")
+  await page.getByRole("link", { name: "Change your answers" }).click()
+  await expect(jacket).toBeVisible()
+})
+
+test("takes style answers in their own words", async ({ page }) => {
+  const user = `other-${test.info().project.name}`
+  createAccount(user)
+  await signIn(page, user)
+  await page.getByRole("link", { name: "Answer the questions" }).click()
+  await expect(page).toHaveURL(/\/style$/)
+  const question = page.getByRole("heading", { level: 2 })
+  const tap = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click()
+  const own = page.getByLabel("Your answer")
+  await expect(question).toContainText("Whose clothes")
+  await tap("Men's")
+
+  // Left empty, "Other" is the same as skipping.
+  await expect(question).toContainText("put on a sweater")
+  await tap("Other")
+  await expect(own).toBeFocused()
+  await own.fill("  ")
+  await expect(page.getByRole("button", { name: "Next" })).toBeHidden()
+  await tap("Skip")
+
+  await expect(question).toContainText("put on a jacket")
+  await tap("Other")
+  await own.fill("20 °C, or when it's windy")
+  await shot(page, "style-other")
+  await own.press("Enter")
+  await expect(question).toContainText("both, a sweater and a jacket")
+  await expect(own).toBeHidden()
+
+  // Going back shows the words, and tapping another answer replaces them.
+  await tap("Back")
+  await expect(own).toHaveValue("20 °C, or when it's windy")
+  await expect(question).toBeFocused()
+  await tap("19 °C")
+  await expect(question).toContainText("both, a sweater and a jacket")
+  await tap("Back")
+  await expect(own).toBeHidden()
+  await tap("Other")
+  await own.fill("20 °C, or when it's windy")
+  await tap("Next")
+  await tap("Skip")
+  await tap("Skip")
+
+  // With several answers, it counts as one of them.
+  await expect(question).toContainText("How do you like to dress?")
+  for (const style of ["Relaxed", "Classic", "Other"]) await tap(style)
+  await expect(page.getByRole("button", { name: "Edgy" })).toBeDisabled()
+  await own.fill("Like a 70s film")
+  await shot(page, "style-other-taste")
+  await tap("Next")
+  for (let i = 0; i < 3; i++) await tap("Skip")
+
+  await page.reload()
+  await expect(
+    page.getByRole("button", { name: "put on a sweater" })
+  ).toContainText("Not answered")
+  await expect(
+    page.getByRole("button", { name: "like to dress" })
+  ).toContainText("Relaxed, Classic, Like a 70s film")
+  await shot(page, "style-other-list")
+  await tap("Done")
+  await expect(page.getByText("Jacket below:")).toContainText(
+    "Jacket below: 20 °C, or when it's windy · Style: Relaxed, Classic, Like a 70s film"
+  )
+})
+
+test("lets them turn the style questions down", async ({ page }) => {
+  const user = `later-${test.info().project.name}`
+  createAccount(user)
+  await signIn(page, user)
+  await page.getByRole("button", { name: "Not now" }).click()
+  await expect(page.getByRole("button", { name: "Not now" })).toBeHidden()
+  await page.reload()
+  await expect(page.getByLabel("Describe the event")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Not now" })).toBeHidden()
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await go(page, "Your style")
+  await expect(page.getByText("Whose clothes do you mostly")).toBeVisible()
+})
+
 test("plans for the weather, a number of ideas and a trip", async ({
   page,
   context,
@@ -567,7 +729,7 @@ test("saves, rejects and wears looks", async ({ page }) => {
   await shot(page, "links")
   if (test.info().project.name === "phone") {
     await page.getByRole("button", { name: "Menu" }).click()
-    await expect(page.getByRole("menuitem")).toHaveCount(4)
+    await expect(page.getByRole("menuitem")).toHaveCount(5)
     await shot(page, "menu")
     await page.emulateMedia({ colorScheme: "dark" })
     await shot(page, "menu-dark")
@@ -619,7 +781,7 @@ test("only the admin sees settings", async ({ page }) => {
   await expect(newsOf(page)).toContainText("sample clothes")
   if (test.info().project.name === "phone") {
     await page.getByRole("button", { name: "Menu" }).click()
-    await expect(page.getByRole("menuitem")).toHaveCount(3)
+    await expect(page.getByRole("menuitem")).toHaveCount(4)
   }
   await expect(page.getByText("Settings", { exact: true })).toHaveCount(0)
   expect((await page.goto("/settings"))?.status()).toBe(404)

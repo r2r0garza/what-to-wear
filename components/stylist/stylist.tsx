@@ -19,6 +19,7 @@ import type { IdeasView } from "@/lib/ideas"
 import { strings } from "@/lib/strings"
 import { smooth, whereabouts } from "@/lib/utils"
 import { IdeaCard } from "./idea-card"
+import { StyleOffer, StyleSummary } from "./style-offer"
 import { TripDates } from "./trip-dates"
 
 const t = strings.stylist
@@ -144,6 +145,7 @@ export function Stylist({
   return (
     <main>
       <section className="page-width pt-9 pb-10">
+        {!view.styleAnswers && <StyleOffer />}
         <h2 className="text-[clamp(26px,4vw,34px)]">{t.title}</h2>
         <form
           className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
@@ -270,6 +272,7 @@ export function Stylist({
               />
               <FieldDescription role="status">{styleNote}</FieldDescription>
             </Field>
+            {view.styleAnswers && <StyleSummary answers={view.styleAnswers} />}
           </div>
         </form>
         {request?.trip && (

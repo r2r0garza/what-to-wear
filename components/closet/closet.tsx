@@ -127,6 +127,7 @@ export function Closet({
   const links = [
     ["/looks", strings.looks.link(savedCount)],
     ["/not-for-me", strings.looks.rejectedLink(rejectedCount)],
+    ["/style", strings.style.title],
     ...(isAdmin ? [["/settings", strings.settings.title]] : []),
   ]
 

@@ -2,6 +2,7 @@ import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 import { AI_ERRORS, CLEANERS, PROVIDERS } from "../ai/types.ts"
 import { CATEGORIES, DARES, FORMALITIES } from "../categories.ts"
 import type { Asked, Day, Occasion, Reading } from "../occasion.ts"
+import type { StyleAnswers } from "../style-questions.ts"
 
 const createdAt = () =>
   integer({ mode: "timestamp_ms" })
@@ -15,6 +16,8 @@ export const users = sqliteTable("users", {
   isAdmin: integer({ mode: "boolean" }).notNull().default(false),
   // What every outfit idea should keep in mind, such as "no high heels".
   styleNotes: text().notNull().default(""),
+  // Null until they answer the style questions or say "not now".
+  styleAnswers: text({ mode: "json" }).$type<StyleAnswers>(),
   createdAt: createdAt(),
 })
 

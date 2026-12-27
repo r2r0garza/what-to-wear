@@ -15,6 +15,7 @@ import {
 import { readPhoto } from "./photos.ts"
 import { listPieces } from "./pieces.ts"
 import { SAMPLE_CLOTHES } from "./sample-clothes.ts"
+import type { StyleAnswers } from "./style-questions.ts"
 import {
   countShoes,
   isComplete,
@@ -125,11 +126,14 @@ const latestIdea = (userId: string) =>
 export function ideasView(userId: string) {
   const request = requestOf(userId)
   return {
-    styleNotes: db()
-      .select({ notes: users.styleNotes })
+    ...db()
+      .select({
+        styleNotes: users.styleNotes,
+        styleAnswers: users.styleAnswers,
+      })
       .from(users)
       .where(eq(users.id, userId))
-      .get()!.notes,
+      .get()!,
     request: request && {
       kind: request.kind,
       event: request.event,
@@ -162,6 +166,9 @@ export type Idea = IdeasView["ideas"][number]
 
 export const saveStyleNotes = (userId: string, styleNotes: string) =>
   db().update(users).set({ styleNotes }).where(eq(users.id, userId)).run()
+
+export const saveStyleAnswers = (userId: string, styleAnswers: StyleAnswers) =>
+  db().update(users).set({ styleAnswers }).where(eq(users.id, userId)).run()
 
 const changeLook = (
   userId: string,
@@ -370,6 +377,7 @@ async function findIdeas(
             )
           : [],
       styleNotes: view.styleNotes,
+      styleAnswers: view.styleAnswers ?? {},
       dare: request.dare,
       // One may have gone to the laundry since.
       pins: pins.filter((id) => wardrobe.some((p) => p.id === id)),

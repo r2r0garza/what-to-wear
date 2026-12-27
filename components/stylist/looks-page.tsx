@@ -3,7 +3,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { strings } from "@/lib/strings"
 import { cn } from "@/lib/utils"
 
-/** The frame around a page of looks. */
+/** The frame around a page off the closet, such as saved looks. */
 export function LooksPage({
   title,
   children,

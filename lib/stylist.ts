@@ -3,6 +3,12 @@ import { ask } from "./ai/index.ts"
 import type { Category, Dare } from "./categories.ts"
 import { contactSheets } from "./contact-sheet.ts"
 import type { Day } from "./occasion.ts"
+import { strings } from "./strings.ts"
+import {
+  answerText,
+  questionsFor,
+  type StyleAnswers,
+} from "./style-questions.ts"
 
 /** A piece the stylist may use. Samples have no photo. */
 export type WardrobePiece = {
@@ -39,6 +45,7 @@ export type Brief = {
   /** Days of a trip that still have no outfit, when asking for more. */
   daysLeft: number[]
   styleNotes: string
+  styleAnswers: StyleAnswers
   dare: Dare
   pins: string[]
   /** Looks the person saved, and ones they turned down. */
@@ -58,6 +65,9 @@ Rules:
 - Fit the dress code of the event and the weather.
 - "Usually" means the average of past years, not a forecast: allow for a colder, warmer or wetter day, for example with a layer.
 - When there is neither for a day, go by what is usual in that place at that time of year, and do not present it as a forecast.
+- "About the person" has their own answers to some questions, some in their own words. Compare its temperatures with what it feels like at the time of day of the event, or at the coldest time they are out. Once it is colder than they said for a sweater, a jacket or both, the outfit includes those layers, whatever others would wear. If the wardrobe has none, say so in "gap".
+- Wanting their legs covered never rules out a dress or a skirt: a long one, or tights or stockings under a shorter one, covers them as well as trousers do. When the event calls for a dress, such as a wedding, keep it in the cold and cover the legs that way. If the wardrobe has no tights and the look needs them, say so in "gap".
+- When wishes conflict, the event and any change they ask for come first, then "keep in mind always", then "about the person".
 - Do not comment on the person's body.
 - Write to the person as "you", plainly, no hype. Call pieces by their names, never by their numbers.
 - The numbered pictures, when there are any, show the wardrobe. Each number is printed below its piece. Trust the pictures for color and shape.
@@ -140,6 +150,16 @@ const forecastFor = ({ number, date, place, weather, usual, missing }: Day) =>
     .filter(Boolean)
     .join(", ")
 
+/** What they were asked and answered. Skipped questions say nothing. */
+const aboutPerson = (answers: StyleAnswers) => {
+  const { questions } = strings.style
+  const lines = questionsFor(answers).flatMap((id) => {
+    const given = answerText(id, answers)
+    return given ? `- ${questions[id].ask} ${given}\n` : []
+  })
+  return lines.length ? `ABOUT THE PERSON:\n${lines.join("")}` : ""
+}
+
 const pastLooks = (heading: string, looks: PastLook[]) =>
   looks.length
     ? `\n${heading}\n${looks
@@ -187,7 +207,7 @@ export async function suggestOutfits(
 
 EVENT: ${brief.event}
 WEATHER OR SETTING: ${brief.weather || "not given"}
-${days.length ? `FORECAST:\n${days.map((day) => `- ${forecastFor(day)}`).join("\n")}\n` : ""}KEEP IN MIND ALWAYS: ${brief.styleNotes || "nothing given"}
+${days.length ? `FORECAST:\n${days.map((day) => `- ${forecastFor(day)}`).join("\n")}\n` : ""}${aboutPerson(brief.styleAnswers)}KEEP IN MIND ALWAYS: ${brief.styleNotes || "nothing given"}
 HOW ADVENTUROUS: ${DARE_TEXT[brief.dare]}
 ${pins.length ? `MUST INCLUDE in every outfit: ${pins.map(number).join(", ")}\n` : ""}
 WARDROBE (number | type | name | details | formality):

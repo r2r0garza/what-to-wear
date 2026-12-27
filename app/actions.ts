@@ -17,6 +17,7 @@ import {
   rejectIdea,
   requestIdeas,
   saveLook,
+  saveStyleAnswers,
   saveStyleNotes,
   stopIdeas,
   unrejectIdea,
@@ -26,6 +27,7 @@ import {
   type IdeaRefusal,
 } from "@/lib/ideas"
 import { runPending } from "@/lib/pending"
+import { styleAnswers } from "@/lib/style-questions"
 import { hashPassword, verifyPassword } from "@/lib/password"
 import {
   chooseClean,
@@ -188,6 +190,12 @@ export async function markWorn(id: string, day: string | null) {
 export async function rememberStyle(notes: string) {
   const user = await requireUser()
   saveStyleNotes(user.id, z.string().trim().max(1500).parse(notes))
+}
+
+export async function answerStyle(answers: unknown) {
+  const user = await requireUser()
+  saveStyleAnswers(user.id, styleAnswers.parse(answers))
+  revalidatePath("/")
 }
 
 /** Saves the AI settings, then tries them. Null when they are not valid. */
