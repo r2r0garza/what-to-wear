@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, useTransition } from "react"
+import { ChevronDownIcon } from "lucide-react"
 import { askForIdeas, rememberStyle, stopAsking } from "@/app/actions"
 import { pieceName, type AnyPiece } from "@/components/closet/piece-art"
 import { Button } from "@/components/ui/button"
@@ -17,7 +18,7 @@ import { DARES, type Dare } from "@/lib/categories"
 import { today } from "@/lib/dates"
 import type { IdeasView } from "@/lib/ideas"
 import { strings } from "@/lib/strings"
-import { smooth, whereabouts } from "@/lib/utils"
+import { cn, smooth, whereabouts } from "@/lib/utils"
 import { IdeaCard } from "./idea-card"
 import { StyleOffer, StyleSummary } from "./style-offer"
 import { TripDates } from "./trip-dates"
@@ -56,6 +57,7 @@ export function Stylist({
   const [event, setEventText] = useState(request?.event ?? "")
   const [weather, setWeather] = useState(request?.weather ?? "")
   const [dare, setDare] = useState<Dare>(request?.dare ?? "fresh")
+  const [showOptions, setShowOptions] = useState(false)
   const [styleNote, setStyleNote] = useState(t.styleRemembered)
   const [problem, setProblem] = useState("")
   // News appears next to what was pressed: a card, "more", or the form.
@@ -148,7 +150,7 @@ export function Stylist({
         {!view.styleAnswers && <StyleOffer />}
         <h2 className="text-[clamp(26px,4vw,34px)]">{t.title}</h2>
         <form
-          className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
+          className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-y-3.5"
           onSubmit={(e) => {
             e.preventDefault()
             if (event.trim()) return ask({ kind: "new", event })
@@ -170,14 +172,15 @@ export function Stylist({
             <div
               role="group"
               aria-label={t.examplesLabel}
-              className="flex flex-wrap gap-2"
+              className="flex flex-wrap gap-1.5 md:gap-2"
             >
               {t.examples.map((example) => (
                 <Button
                   key={example}
                   type="button"
                   variant="outline"
-                  className="h-10 border-input px-3.5 text-[15px] font-medium"
+                  // Sized to the screen, so all of them fit on one line on phones.
+                  className="h-10 border-input px-[7px] text-[clamp(11.5px,3.4vw,15px)] font-medium sm:px-3.5"
                   onClick={() => {
                     setEvent(example)
                     formRef.current?.focus()
@@ -196,6 +199,87 @@ export function Stylist({
                 </Button>
               </p>
             )}
+          </div>
+          <div className="grid content-start gap-3.5 md:col-start-2 md:row-span-2 md:row-start-1">
+            {/* Only phones fold these away. Elsewhere they sit beside the event. */}
+            <Button
+              type="button"
+              variant="outline"
+              className="justify-between gap-3 border-input md:hidden"
+              aria-expanded={showOptions}
+              aria-controls="options"
+              onClick={() => setShowOptions(!showOptions)}
+            >
+              {t.options}
+              {/* The last choices are remembered, so they show while folded. */}
+              <span className="min-w-0 flex-1 truncate text-right text-[15px] font-normal text-muted-foreground">
+                {[t.dares[dare], weather.trim()].filter(Boolean).join(" · ")}
+              </span>
+              <ChevronDownIcon
+                aria-hidden
+                className={cn(showOptions && "rotate-180")}
+              />
+            </Button>
+            <div
+              id="options"
+              className={cn("grid gap-3.5", !showOptions && "max-md:hidden")}
+            >
+              <Field>
+                <FieldTitle id="dare">{t.dare}</FieldTitle>
+                <ToggleGroup
+                  aria-labelledby="dare"
+                  className="grid w-full grid-cols-3"
+                  value={[dare]}
+                  onValueChange={([value]) => value && setDare(value as Dare)}
+                >
+                  {DARES.map((d) => (
+                    <ToggleGroupItem
+                      key={d}
+                      value={d}
+                      variant="outline"
+                      className="px-1"
+                    >
+                      {t.dares[d]}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="weather">{t.weather}</FieldLabel>
+                <Input
+                  id="weather"
+                  maxLength={200}
+                  placeholder={t.weatherHint}
+                  value={weather}
+                  onChange={(e) => setWeather(e.target.value)}
+                />
+                <FieldDescription>{t.weatherNote}</FieldDescription>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="style">{t.style}</FieldLabel>
+                <Textarea
+                  id="style"
+                  rows={2}
+                  maxLength={1500}
+                  placeholder={t.styleHint}
+                  defaultValue={view.styleNotes}
+                  onBlur={(e) => {
+                    if (e.target.value === e.target.defaultValue) return
+                    rememberStyle(e.target.value).then(
+                      () => setStyleNote(t.styleSaved),
+                      () => setStyleNote(t.styleNotSaved)
+                    )
+                  }}
+                />
+                <FieldDescription role="status">{styleNote}</FieldDescription>
+              </Field>
+              {view.styleAnswers && (
+                <StyleSummary answers={view.styleAnswers} />
+              )}
+            </div>
+          </div>
+          {/* Last, so phones show it below the options. */}
+          <div className="grid content-start gap-3.5">
             <div className="flex flex-wrap gap-2.5">
               <Button type="submit" disabled={busy}>
                 {t.ask}
@@ -221,58 +305,6 @@ export function Stylist({
             <p role="status" className="min-h-6 text-[15px]">
               {!elsewhere && statusText()}
             </p>
-          </div>
-          <div className="grid content-start gap-3.5">
-            <Field>
-              <FieldTitle id="dare">{t.dare}</FieldTitle>
-              <ToggleGroup
-                aria-labelledby="dare"
-                className="grid w-full grid-cols-3"
-                value={[dare]}
-                onValueChange={([value]) => value && setDare(value as Dare)}
-              >
-                {DARES.map((d) => (
-                  <ToggleGroupItem
-                    key={d}
-                    value={d}
-                    variant="outline"
-                    className="px-1"
-                  >
-                    {t.dares[d]}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="weather">{t.weather}</FieldLabel>
-              <Input
-                id="weather"
-                maxLength={200}
-                placeholder={t.weatherHint}
-                value={weather}
-                onChange={(e) => setWeather(e.target.value)}
-              />
-              <FieldDescription>{t.weatherNote}</FieldDescription>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="style">{t.style}</FieldLabel>
-              <Textarea
-                id="style"
-                rows={2}
-                maxLength={1500}
-                placeholder={t.styleHint}
-                defaultValue={view.styleNotes}
-                onBlur={(e) => {
-                  if (e.target.value === e.target.defaultValue) return
-                  rememberStyle(e.target.value).then(
-                    () => setStyleNote(t.styleSaved),
-                    () => setStyleNote(t.styleNotSaved)
-                  )
-                }}
-              />
-              <FieldDescription role="status">{styleNote}</FieldDescription>
-            </Field>
-            {view.styleAnswers && <StyleSummary answers={view.styleAnswers} />}
           </div>
         </form>
         {request?.trip && (

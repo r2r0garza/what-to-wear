@@ -188,16 +188,10 @@ export const strings = {
     eventHint:
       "Office Christmas party at a restaurant. I want to look festive but not like a tree, and I'll be standing a lot.",
     examplesLabel: "Examples",
-    examples: [
-      "Office Christmas party",
-      "Baby shower",
-      "Drinks with friends",
-      "Date night",
-      "Sunday family lunch",
-      "Work presentation",
-    ],
+    examples: ["Date night", "Drinks with friends", "Work presentation"],
     ask: "Give me outfit ideas",
     stop: "Stop",
+    options: "Options",
     dare: "How adventurous?",
     dares: {
       easy: "Easy",

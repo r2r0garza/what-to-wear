@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 
 /** The closet's own line of news. The stylist and settings have theirs. */
 const newsOf = (page: Page) => page.locator("header").getByRole("status")
@@ -43,6 +43,13 @@ async function go(page: Page, name: string) {
       .getByRole(name === "Sign out" ? "button" : "link", { name })
       .click()
   }
+}
+
+/** Unfolds the optional fields, which only phones fold away. */
+async function openOptions(page: Page) {
+  if (test.info().project.name !== "phone") return
+  await expect(page.getByLabel("Always keep in mind")).toBeHidden()
+  await page.getByRole("button", { name: "Options" }).click()
 }
 
 test("adds, edits, filters and removes clothes", async ({ page, browser }) => {
@@ -382,6 +389,7 @@ test("asks about their style once, and lets them change it", async ({
   )
   await tap("Done")
 
+  await openOptions(page)
   await expect(page.getByText("Sweater below: 22 °C")).toContainText(
     "Jacket below: 19 °C · Sweater and jacket below: 16 °C · Style: Relaxed, Classic, Edgy · Dresses: Mostly for events · Skirts: Hardly ever"
   )
@@ -453,6 +461,7 @@ test("takes style answers in their own words", async ({ page }) => {
   ).toContainText("Relaxed, Classic, Like a 70s film")
   await shot(page, "style-other-list")
   await tap("Done")
+  await openOptions(page)
   await expect(page.getByText("Jacket below:")).toContainText(
     "Jacket below: 20 °C, or when it's windy · Style: Relaxed, Classic, Like a 70s film"
   )
@@ -552,7 +561,7 @@ test("suggests outfits, changes one, finds more and stops", async ({
   await expect(page.getByText("Saved and connected")).toBeVisible()
   await page.getByRole("link", { name: "Back to the closet" }).click()
 
-  const news = page.locator("main").getByRole("status").first()
+  const news = page.locator("main form").first().getByRole("status").last()
   await page.getByRole("button", { name: "Give me outfit ideas" }).click()
   await expect(news).toContainText("Describe the event first")
 
@@ -563,12 +572,40 @@ test("suggests outfits, changes one, finds more and stops", async ({
   await expect(page.getByText("Must include: Black oversized")).toBeVisible()
   await page.getByRole("button", { name: "Date night" }).click()
   await expect(news).toBeEmpty()
+  await openOptions(page)
   await page.getByRole("button", { name: "Surprise me" }).click()
   await page.getByLabel("Weather or setting").fill("Snow")
   await page.getByLabel("Always keep in mind").fill("No high heels")
   await page.getByLabel("Weather or setting").focus()
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible()
   await shot(page, "ideas-form")
+  // Phones show everything to fill in before the button.
+  if (test.info().project.name === "phone") {
+    const top = async (locator: Locator) => (await locator.boundingBox())!.y
+    expect(
+      await top(page.getByRole("button", { name: "Give me outfit ideas" }))
+    ).toBeGreaterThan(await top(page.getByLabel("Always keep in mind")))
+    // The examples share one line, on small phones too.
+    const examples = page
+      .getByRole("group", { name: "Examples" })
+      .getByRole("button")
+    for (const width of [360, 375, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      // The text takes a moment to change size.
+      await expect
+        .poll(
+          async () =>
+            (await top(examples.first())) - (await top(examples.last()))
+        )
+        .toBe(0)
+    }
+    // Folded, they still say what was chosen.
+    const options = page.getByRole("button", { name: "Options" })
+    await options.click()
+    await expect(options).toContainText("Surprise me · Snow")
+    await expect(page.getByLabel("Weather or setting")).toBeHidden()
+    await shot(page, "ideas-folded")
+  }
 
   await page.getByRole("button", { name: "Give me outfit ideas" }).click()
   const cards = page.getByRole("article")
@@ -596,6 +633,7 @@ test("suggests outfits, changes one, finds more and stops", async ({
   await page.reload()
   await expect(cards).toHaveCount(6)
   await expect(page.getByLabel("Describe the event")).toHaveValue("Date night")
+  await openOptions(page)
   await expect(page.getByLabel("Always keep in mind")).toHaveValue(
     "No high heels"
   )
