@@ -34,6 +34,7 @@ pnpm-debug.log*
 
 # database and photos
 /data/
+*.tar.gz
 
 # playwright
 /test-results/

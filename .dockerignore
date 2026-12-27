@@ -1,0 +1,14 @@
+# Secrets and the closet must never end up in the image.
+.env*
+data
+*.tar.gz
+*.pem
+
+.git
+.next
+node_modules
+test-results
+playwright-report
+coverage
+mockup.html
+.DS_Store

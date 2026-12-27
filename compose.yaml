@@ -1,0 +1,21 @@
+services:
+  what-to-wear:
+    build: .
+    restart: unless-stopped
+    # Time to finish what it is doing. AI work that is cut off starts again later.
+    stop_grace_period: 30s
+    environment:
+      APP_SECRET: ${APP_SECRET:?Make one with openssl rand -base64 32}
+    volumes:
+      - closet:/data
+    # No ports: only cloudflared can reach it, over the network they share.
+    networks:
+      - tunnel
+
+volumes:
+  closet:
+
+networks:
+  tunnel:
+    name: ${TUNNEL_NETWORK:-tunnel}
+    external: true

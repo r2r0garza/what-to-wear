@@ -57,8 +57,85 @@ They are checked at startup, and the app stops with a message if one is wrong.
 - `HOSTNAME`: address the production server listens on, all of them unless set.
   Use `127.0.0.1` when the reverse proxy runs on the same machine.
 - `DEV_ORIGINS`: development only, see above.
+- `TUNNEL_NETWORK`: Docker only, the network `cloudflared` is on. `tunnel`
+  unless set.
 
-## Run it on a server
+## Run it in Docker, behind a Cloudflare tunnel
+
+For a server where `cloudflared` already runs in Docker. The app opens no port
+on the server: `cloudflared` reaches it over a Docker network they share.
+
+1. Get this project onto the server, open its folder, and see which network
+   `cloudflared` is on (use your container's name):
+
+   ```bash
+   docker inspect cloudflared --format '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}'
+   ```
+
+   If it only says `bridge`, containers there can't find each other by name.
+   Make a network and add `cloudflared` to it. If that container is managed by
+   its own compose file, add the network there too, or it is lost when the
+   container is recreated.
+
+   ```bash
+   docker network create tunnel
+   docker network connect tunnel cloudflared
+   ```
+
+   If it says `host`, it can't join a network. Remove both `networks` parts from
+   `compose.yaml`, add `ports: ["127.0.0.1:3000:3000"]` to the app, and use
+   `http://localhost:3000` in step 4.
+
+2. Write the settings. Put the network's name in place of `tunnel` if yours is
+   different:
+
+   ```bash
+   printf 'APP_SECRET=%s\nTUNNEL_NETWORK=tunnel\n' "$(openssl rand -base64 32)" > .env
+   ```
+
+3. Build it, start it and make the accounts:
+
+   ```bash
+   docker compose up -d --build --wait
+   docker compose exec what-to-wear node scripts/user.ts ana --admin
+   ```
+
+4. In the Cloudflare dashboard, add a public hostname (also called a published
+   application) to the tunnel, with the
+   service `http://what-to-wear:3000`. Cloudflare provides the HTTPS.
+
+To update, get the new version of the project and run
+`docker compose up -d --build --wait` again. The database is updated on every
+start. For logs, use `docker compose logs -f`.
+
+**Back up and restore.** The closet is in the Docker volume `closet`.
+`docker compose down -v` deletes it; without `-v` it stays.
+
+```bash
+docker compose stop
+docker compose run --rm -T what-to-wear tar -czf - -C /data . > closet-backup.tar.gz
+docker compose start
+```
+
+To restore, or to bring a closet from another computer, do this before the first
+start, while the volume is still empty, and use the same `APP_SECRET`:
+
+```bash
+docker compose build
+docker compose run --rm -T what-to-wear tar -xzf - -C /data < closet-backup.tar.gz
+docker compose up -d --wait
+```
+
+To make that file on a Mac where the app ran without Docker, stop the app first:
+
+```bash
+COPYFILE_DISABLE=1 tar --no-xattrs -czf closet-backup.tar.gz -C data .
+```
+
+A ChatGPT sign-in should be used by one copy of the app only. After moving, sign
+in again in Settings.
+
+## Run it on a server without Docker
 
 ```bash
 pnpm install
@@ -71,7 +148,7 @@ pnpm start
 itself.
 
 It also makes `.next/standalone`, a folder that runs without the rest of the
-project, for a container. It holds no secrets and no photos. Build it on the
+project. The Docker image is made from it. It holds no secrets and no photos. Build it on the
 same kind of system it will run on. Inside it:
 
 ```bash
@@ -112,7 +189,7 @@ Open the site and sign in. On iPhone, tap Share, then Add to Home Screen. On
 Android, open the browser menu and choose Install or Add to Home screen. An
 iPhone may ask you to sign in once more in the installed app.
 
-## Back up and restore
+## Back up and restore without Docker
 
 Everything worth keeping is in `DATA_DIR`. Stop the app first, so the database
 is not copied halfway through a change:
