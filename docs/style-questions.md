@@ -21,7 +21,7 @@ Suggested, still to confirm:
 - **When:** offered once, before the first outfit ideas. Skipping it hides the
   offer. After that it is a link next to "Always keep in mind", and in the menu.
 - **How:** one question per screen, answered by tapping, with **Skip** always
-  visible. Ten questions, or thirteen for "Both".
+  visible. Nine questions, or twelve for "Both".
 - **Where the answers go:** saved on their own and shown as a short summary next
   to "Always keep in mind". If they were written into that box, changing an
   answer later could overwrite her own notes. The AI gets both.
@@ -56,24 +56,23 @@ evening.
 
 5. **How do you like to dress?** Up to three.
    Relaxed · Classic · Elegant · Sporty · Romantic · Edgy · Minimal · Colorful
-6. **Any colors you'd rather not wear?** Tap colors, or none.
 
 ## 3. Women's clothes
 
-7. **How do you feel about heels?**
+6. **How do you feel about heels?**
    Love them · Low or block heels only · Only for special events · Never
-8. **How often would you wear a dress or a skirt?**
+7. **How often would you wear a dress or a skirt?**
    Any day · Mostly for events · Hardly ever · Never
-9. **Below what temperature do you want your legs covered?**
+8. **Below what temperature do you want your legs covered?**
    Same answers as the sweater, plus "Always".
 
 ## 4. Men's clothes
 
-7. **How do you like to wear a button-up shirt?**
+6. **How do you like to wear a button-up shirt?**
    Tucked in · Untucked · Depends on the event · I don't wear them
-8. **When would you wear a blazer or a suit?**
+7. **When would you wear a blazer or a suit?**
    Any chance I get · Work and events · Only if I have to · Never
-9. **Above what temperature do you wear shorts?**
+8. **Above what temperature do you wear shorts?**
    22 °C · 25 °C · 28 °C · 31 °C · Only at the beach or at home · Never
 
 ## Left out on purpose
@@ -82,10 +81,9 @@ evening.
   stylist is told never to comment on her body.
 - **Age, job and budget.** They invite stereotypes, and the app doesn't shop.
 - **What she owns.** The closet already says that.
-- **Fit, prints and "anything you never wear?".** These are clothes she owns, so in
+- **Fit, prints, colors to avoid and "anything you never wear?".** These are clothes she owns, so in
   theory she wears all of them.
-- **Favorite colors.** Saved looks show that. Colors to avoid are harder to
-  learn, so that question stays.
+- **Favorite colors.** Saved looks show that.
 
 ## Example: how the AI would see it
 
