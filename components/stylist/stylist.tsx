@@ -1,0 +1,302 @@
+"use client"
+
+import { useEffect, useRef, useState, useTransition } from "react"
+import { askForIdeas, rememberStyle, stopAsking } from "@/app/actions"
+import { pieceName, type AnyPiece } from "@/components/closet/piece-art"
+import { Button } from "@/components/ui/button"
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { DARES, type Dare } from "@/lib/categories"
+import type { IdeasView } from "@/lib/ideas"
+import { strings } from "@/lib/strings"
+import { smooth } from "@/lib/utils"
+import { IdeaCard } from "./idea-card"
+
+const t = strings.stylist
+
+function Seconds({ since }: { since: number }) {
+  const [now, setNow] = useState(since)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  // Hidden from screen readers, which would read out every second.
+  return (
+    <span aria-hidden className="tabular-nums">
+      {" "}
+      {t.seconds(Math.max(0, Math.round((now - since) / 1000)))}
+    </span>
+  )
+}
+
+export function Stylist({
+  view,
+  all,
+  pinned,
+  onClearPins,
+  formRef,
+}: {
+  view: IdeasView
+  all: AnyPiece[]
+  pinned: AnyPiece[]
+  onClearPins: () => void
+  formRef: React.RefObject<HTMLTextAreaElement | null>
+}) {
+  const { request } = view
+  const [event, setEventText] = useState(request?.event ?? "")
+  const [weather, setWeather] = useState(request?.weather ?? "")
+  const [dare, setDare] = useState<Dare>(request?.dare ?? "fresh")
+  const [styleNote, setStyleNote] = useState(t.styleRemembered)
+  const [problem, setProblem] = useState("")
+  // News appears next to what was pressed: a card, "more", or the form.
+  const [askedAt, setAskedAt] = useState(
+    request?.kind === "change" ? request.ideaId : request?.kind
+  )
+  const [arrived, setArrived] = useState(false)
+  const [sending, startTransition] = useTransition()
+  const setEvent = (text: string) => {
+    setEventText(text)
+    setProblem("")
+  }
+  const working = request?.status === "pending"
+  const busy = working || sending
+
+  // Sample outfits go once there are real clothes.
+  const ideas = view.ideas.filter((idea) =>
+    idea.pieces.some((id) => all.some((p) => p.id === id))
+  )
+
+  // Goes to the first new idea when an answer comes in.
+  const known = useRef(new Set(ideas.map((idea) => idea.id)))
+  const ids = ideas.map((idea) => idea.id).join(" ")
+  useEffect(() => {
+    const now = ids.split(" ").filter(Boolean)
+    const first = now.find((id) => !known.current.has(id))
+    known.current = new Set(now)
+    if (!first) return
+    document
+      .getElementById(first === now[0] ? "ideas" : first)
+      ?.scrollIntoView({ block: "start", behavior: smooth() })
+  }, [ids])
+
+  const ask = (
+    what:
+      | { kind: "new"; event: string }
+      | { kind: "more" }
+      | { kind: "change"; ideaId: string; change: string }
+  ) =>
+    startTransition(async () => {
+      setProblem("")
+      setArrived(true)
+      setAskedAt(what.kind === "change" ? what.ideaId : what.kind)
+      const refusal = await askForIdeas({
+        ...what,
+        weather,
+        dare,
+        pins: pinned.map((p) => p.id),
+      }).catch(() => "failed" as const)
+      if (refusal === "failed") setProblem(strings.aiErrors.failed)
+      else if (refusal) setProblem(t.refusals[refusal])
+    })
+
+  const statusText = () => {
+    if (problem) return problem
+    if (!request) return ""
+    const { status, kind, startedAt } = request
+    if (status === "pending")
+      return (
+        <>
+          {t.working[kind]}
+          <Seconds key={startedAt} since={startedAt} />
+        </>
+      )
+    if (status === "exhausted") return t.exhausted[kind]
+    if (status !== "idle") return strings.aiErrors[status]
+    return arrived && !sending && ideas.length ? t.ready : ""
+  }
+
+  const elsewhere =
+    ideas.length > 0 &&
+    (askedAt === "more" || ideas.some((idea) => idea.id === askedAt))
+
+  return (
+    <main>
+      <section className="page-width pt-9 pb-10">
+        <h2 className="text-[clamp(26px,4vw,34px)]">{t.title}</h2>
+        <form
+          className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (event.trim()) return ask({ kind: "new", event })
+            setAskedAt("new")
+            setProblem(t.refusals.invalid)
+            formRef.current?.focus()
+          }}
+        >
+          <div className="grid content-start gap-3.5">
+            <Textarea
+              ref={formRef}
+              aria-label={t.event}
+              className="min-h-28 text-[19px] md:text-[19px]"
+              maxLength={1500}
+              placeholder={t.eventHint}
+              value={event}
+              onChange={(e) => setEvent(e.target.value)}
+            />
+            <div
+              role="group"
+              aria-label={t.examplesLabel}
+              className="flex flex-wrap gap-2"
+            >
+              {t.examples.map((example) => (
+                <Button
+                  key={example}
+                  type="button"
+                  variant="outline"
+                  className="h-10 border-input px-3.5 text-[15px] font-medium"
+                  onClick={() => {
+                    setEvent(example)
+                    formRef.current?.focus()
+                  }}
+                >
+                  {example}
+                </Button>
+              ))}
+            </div>
+            {pinned.length > 0 && (
+              <p>
+                <strong>{t.mustInclude}</strong>{" "}
+                {pinned.map(pieceName).join(", ")}
+                <Button type="button" variant="link" onClick={onClearPins}>
+                  {t.clearPins}
+                </Button>
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2.5">
+              <Button type="submit" disabled={busy}>
+                {t.ask}
+              </Button>
+              {working && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={sending}
+                  onClick={() =>
+                    startTransition(async () => {
+                      setArrived(false)
+                      await stopAsking().catch(() =>
+                        setProblem(strings.aiErrors.failed)
+                      )
+                    })
+                  }
+                >
+                  {t.stop}
+                </Button>
+              )}
+            </div>
+            <p role="status" className="min-h-6 text-[15px]">
+              {!elsewhere && statusText()}
+            </p>
+          </div>
+          <div className="grid content-start gap-3.5">
+            <Field>
+              <FieldTitle id="dare">{t.dare}</FieldTitle>
+              <ToggleGroup
+                aria-labelledby="dare"
+                className="grid w-full grid-cols-3"
+                value={[dare]}
+                onValueChange={([value]) => value && setDare(value as Dare)}
+              >
+                {DARES.map((d) => (
+                  <ToggleGroupItem
+                    key={d}
+                    value={d}
+                    variant="outline"
+                    className="px-1"
+                  >
+                    {t.dares[d]}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="weather">{t.weather}</FieldLabel>
+              <Input
+                id="weather"
+                maxLength={200}
+                placeholder={t.weatherHint}
+                value={weather}
+                onChange={(e) => setWeather(e.target.value)}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="style">{t.style}</FieldLabel>
+              <Textarea
+                id="style"
+                rows={2}
+                maxLength={1500}
+                placeholder={t.styleHint}
+                defaultValue={view.styleNotes}
+                onBlur={(e) => {
+                  if (e.target.value === e.target.defaultValue) return
+                  rememberStyle(e.target.value).then(
+                    () => setStyleNote(t.styleSaved),
+                    () => setStyleNote(t.styleNotSaved)
+                  )
+                }}
+              />
+              <FieldDescription role="status">{styleNote}</FieldDescription>
+            </Field>
+          </div>
+        </form>
+      </section>
+
+      {ideas.length > 0 && (
+        <section
+          id="ideas"
+          aria-labelledby="ideas-title"
+          className="page-width grid scroll-mt-5 gap-6 pb-12"
+        >
+          <h2 id="ideas-title" className="text-[clamp(26px,4vw,34px)]">
+            {t.ideas}
+          </h2>
+          {ideas.map((idea) => (
+            <IdeaCard
+              key={idea.id}
+              idea={idea}
+              all={all}
+              // Only when a look brought back was for something else.
+              showEvent={ideas.some((other) => other.event !== idea.event)}
+              canKeep={!all.some((p) => "drawing" in p)}
+              busy={busy}
+              news={askedAt === idea.id && statusText()}
+              changing={working && request.ideaId === idea.id}
+              onChange={(change) =>
+                ask({ kind: "change", ideaId: idea.id, change })
+              }
+            />
+          ))}
+          <div>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => ask({ kind: "more" })}
+            >
+              {t.more}
+            </Button>
+            <p role="status" className="mt-2 min-h-6 text-[15px]">
+              {askedAt === "more" && statusText()}
+            </p>
+          </div>
+        </section>
+      )}
+    </main>
+  )
+}

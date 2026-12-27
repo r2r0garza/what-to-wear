@@ -30,9 +30,20 @@ pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# database and photos
+/data/
+
+# playwright
+/test-results/
+/playwright-report/
 
 # vercel
 .vercel
+
+# the prototype this was built from
+/mockup.html
 
 # typescript
 *.tsbuildinfo

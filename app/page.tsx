@@ -1,19 +1,28 @@
-import { Button } from "@/components/ui/button"
+import { after } from "next/server"
+import { Home } from "@/components/home"
+import { activeCleaner } from "@/lib/ai/settings"
+import { ideasView } from "@/lib/ideas"
+import { runPending } from "@/lib/pending"
+import { listPieces } from "@/lib/pieces"
+import { requireUser } from "@/lib/session"
 
-export default function Page() {
+export default async function Page() {
+  const user = await requireUser()
+  const pieces = listPieces(user.id)
+  const stylist = ideasView(user.id)
+  // Picks up anything a restart interrupted. Does nothing if already running.
+  if (
+    stylist.request?.status === "pending" ||
+    pieces.some((p) => [p.describeStatus, p.cleanStatus].includes("pending"))
+  ) {
+    after(() => runPending(user.id))
+  }
   return (
-    <div className="flex min-h-svh p-6">
-      <div className="flex max-w-md min-w-0 flex-col gap-4 text-sm leading-loose">
-        <div>
-          <h1 className="font-medium">Project ready!</h1>
-          <p>You may now add components and start building.</p>
-          <p>We&apos;ve already added the button component for you.</p>
-          <Button className="mt-2">Button</Button>
-        </div>
-        <div className="font-mono text-xs text-muted-foreground">
-          (Press <kbd>d</kbd> to toggle dark mode)
-        </div>
-      </div>
-    </div>
+    <Home
+      pieces={pieces}
+      stylist={stylist}
+      isAdmin={user.isAdmin}
+      canClean={!!activeCleaner()}
+    />
   )
 }

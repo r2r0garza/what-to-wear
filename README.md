@@ -1,21 +1,144 @@
-# Next.js template
+# What to wear
 
-This is a Next.js template with shadcn/ui.
+A private wardrobe app: photos of your clothes on a rail, and outfit ideas
+made only from pieces you own. Each account has its own closet.
 
-## Adding components
+## Run it locally
 
-To add components to your app, run the following command:
+Needs Node 24 and pnpm.
 
 ```bash
-npx shadcn@latest add button
+pnpm install
+cp .env.example .env
+printf '\nAPP_SECRET=%s\n' "$(openssl rand -base64 32)" >> .env
+pnpm migrate            # creates or updates the database, safe to repeat
+pnpm user ana --admin   # asks for a password; leave out --admin for others
+pnpm dev                # http://localhost:3000
 ```
 
-This will place the ui components in the `components` directory.
+To open the development server from a phone on the same network, set
+`DEV_ORIGINS` in `.env` to this computer's address (for example
+`192.168.1.20`), restart, and visit `http://192.168.1.20:3000`.
 
-## Using components
+## Accounts
 
-To use the components in your app, import them as follows:
+There is no sign-up page. Accounts are made on the command line:
 
-```tsx
-import { Button } from "@/components/ui/button";
+```bash
+pnpm user ana --admin            # can open Settings
+pnpm user ben                    # everything except Settings
+pnpm user ana --reset-password   # also signs ana out everywhere
 ```
+
+## AI
+
+Sign in as the admin and open Settings to choose the AI provider, its key and
+its models. Changes apply at once, without a restart. "Pretend AI" needs no key
+and makes up its answers, for trying the app out.
+
+- **ChatGPT plan (Codex)** signs in with a ChatGPT subscription instead of a
+  key. It uses a private OpenAI service that can change without notice, and
+  photos from every account in the app count toward that one plan.
+- **Clean up new photos** is off until you turn it on. It has the AI remove the
+  background and smooth out wrinkles, one call per photo. The real photo is
+  always kept, and it is the one the AI looks at.
+- **AI calls allowed per day** covers all accounts together. Tokens used by
+  each call are in the log.
+
+## Environment variables
+
+They are checked at startup, and the app stops with a message if one is wrong.
+
+- `APP_SECRET` (required): encrypts the AI keys saved in Settings. At least 32
+  characters. If it is lost or changed, enter the keys again.
+- `DATA_DIR`: folder for the database and photos, `./data` unless set. A server
+  started with `node server.js` needs a full path, such as `/data`.
+- `PORT`: port of the production server, 3000 unless set.
+- `HOSTNAME`: address the production server listens on, all of them unless set.
+  Use `127.0.0.1` when the reverse proxy runs on the same machine.
+- `DEV_ORIGINS`: development only, see above.
+
+## Run it on a server
+
+```bash
+pnpm install
+pnpm build
+pnpm migrate   # after every update, before starting
+pnpm start
+```
+
+`pnpm build` needs internet, to download the fonts that the app then serves
+itself.
+
+It also makes `.next/standalone`, a folder that runs without the rest of the
+project, for a container. It holds no secrets and no photos. Build it on the
+same kind of system it will run on. Inside it:
+
+```bash
+node scripts/migrate.ts
+node scripts/user.ts ana --admin
+node server.js
+```
+
+- `GET /healthz` answers `ok`, or 503 when the database can't be used or
+  `migrate` has not been run.
+- Logs go to standard output.
+- On `SIGTERM` the server finishes what it is doing and stops. AI work that is
+  cut off starts again the next time that person opens the app.
+- Run one copy at a time. The database is a file, and login limits are kept in
+  memory.
+
+### Behind a reverse proxy
+
+HTTPS is required: browsers only keep the login cookie over a secure
+connection. The proxy must pass on the original host and the visitor's address,
+and accept uploads of 25 MB. For nginx:
+
+```nginx
+location / {
+  proxy_pass http://127.0.0.1:3000;
+  proxy_set_header Host $http_host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto $scheme;
+  client_max_body_size 30m;
+}
+```
+
+AI answers arrive in the background, so they need no longer timeouts.
+
+## Put it on a phone
+
+Open the site and sign in. On iPhone, tap Share, then Add to Home Screen. On
+Android, open the browser menu and choose Install or Add to Home screen. An
+iPhone may ask you to sign in once more in the installed app.
+
+## Back up and restore
+
+Everything worth keeping is in `DATA_DIR`. Stop the app first, so the database
+is not copied halfway through a change:
+
+```bash
+tar -czf closet-backup.tar.gz -C /path/to/DATA_DIR .
+```
+
+To restore, stop the app, unpack into an empty folder, point `DATA_DIR` at it,
+update the database and start again:
+
+```bash
+mkdir -p /path/to/new-folder
+tar -xzf closet-backup.tar.gz -C /path/to/new-folder
+pnpm migrate
+```
+
+Keep `APP_SECRET` somewhere safe too, but not next to the backup: together they
+reveal the AI keys. Without it, everything else still works after a restore.
+
+## Checks
+
+```bash
+pnpm typecheck && pnpm lint && pnpm test
+pnpm test:e2e           # builds the app and drives it in a browser
+```
+
+After changing `lib/db/schema.ts`, run `pnpm db:generate` and commit the result.
+All interface text is in `lib/strings.ts`.

@@ -1,0 +1,140 @@
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { AI_ERRORS, CLEANERS, PROVIDERS } from "../ai/types.ts"
+import { CATEGORIES, DARES, FORMALITIES } from "../categories.ts"
+
+const createdAt = () =>
+  integer({ mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date())
+
+export const users = sqliteTable("users", {
+  id: text().primaryKey(),
+  name: text().notNull().unique(),
+  passwordHash: text().notNull(),
+  isAdmin: integer({ mode: "boolean" }).notNull().default(false),
+  // What every outfit idea should keep in mind, such as "no high heels".
+  styleNotes: text().notNull().default(""),
+  createdAt: createdAt(),
+})
+
+export const sessions = sqliteTable("sessions", {
+  // SHA-256 of the cookie, so a leaked database holds no usable session.
+  id: text().primaryKey(),
+  userId: text()
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: integer({ mode: "timestamp_ms" }).notNull(),
+})
+
+export const pieces = sqliteTable(
+  "pieces",
+  {
+    id: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // Empty until someone, or the AI, names it.
+    name: text().notNull().default(""),
+    category: text({ enum: CATEGORIES }).notNull().default("Other"),
+    details: text().notNull().default(""),
+    formality: text({ enum: FORMALITIES }),
+    available: integer({ mode: "boolean" }).notNull().default(true),
+    // Waiting for the AI, settled, or the reason the AI could not describe it.
+    describeStatus: text({ enum: ["pending", "done", ...AI_ERRORS] })
+      .notNull()
+      .default("done"),
+    // Waiting to be cleaned up, or why the last try failed.
+    cleanStatus: text({ enum: ["idle", "pending", ...AI_ERRORS] })
+      .notNull()
+      .default("idle"),
+    // Names the cleaned-up picture's files. The real photo is always kept.
+    cleanId: text(),
+    showClean: integer({ mode: "boolean" }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index("pieces_user").on(t.userId)]
+)
+
+/** What someone last asked the stylist, and how far it is. One row each. */
+export const ideaRequests = sqliteTable("idea_requests", {
+  userId: text()
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  // New for every run, so a stopped one can tell it is no longer wanted.
+  runId: text().notNull(),
+  kind: text({ enum: ["new", "more", "change"] }).notNull(),
+  event: text().notNull(),
+  weather: text().notNull(),
+  dare: text({ enum: DARES }).notNull(),
+  // Ids of the pieces every idea must include.
+  pins: text({ mode: "json" }).$type<string[]>().notNull(),
+  // For "change": which idea, and what to do differently.
+  ideaId: text(),
+  change: text().notNull().default(""),
+  // "exhausted" means the AI found no further outfit worth showing.
+  status: text({
+    enum: ["idle", "pending", "exhausted", ...AI_ERRORS],
+  }).notNull(),
+  startedAt: integer({ mode: "timestamp_ms" }).notNull(),
+})
+
+export const ideas = sqliteTable(
+  "ideas",
+  {
+    id: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    event: text().notNull(),
+    // Main garment first. Not a foreign key: ideas outlive removed pieces.
+    pieces: text({ mode: "json" }).$type<string[]>().notNull(),
+    title: text().notNull(),
+    why: text().notNull(),
+    twist: text().notNull(),
+    how: text().notNull(),
+    gap: text().notNull(),
+    position: integer().notNull(),
+    // Replaced ideas stay, so the stylist knows not to repeat them.
+    shown: integer({ mode: "boolean" }).notNull().default(true),
+    savedAt: integer({ mode: "timestamp_ms" }),
+    // "Not for me". The stylist learns from these.
+    rejectedAt: integer({ mode: "timestamp_ms" }),
+    // A plain day such as 2026-12-31, so time zones can't shift it.
+    wornOn: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ideas_user").on(t.userId, t.createdAt)]
+)
+
+/** A single row, always with id 1. */
+export const aiSettings = sqliteTable("ai_settings", {
+  id: integer().primaryKey(),
+  provider: text({ enum: PROVIDERS }).notNull(),
+  dailyLimit: integer().notNull(),
+  cleanUp: text({ enum: CLEANERS }).notNull().default("off"),
+})
+
+export const aiProviders = sqliteTable("ai_providers", {
+  id: text({ enum: PROVIDERS }).primaryKey(),
+  encryptedKey: text(),
+  baseUrl: text().notNull().default(""),
+  describeModel: text().notNull().default(""),
+  outfitModel: text().notNull().default(""),
+  imageModel: text().notNull().default(""),
+})
+
+/** Every call to an AI: enforces the daily limit and records token use. */
+export const aiCalls = sqliteTable(
+  "ai_calls",
+  {
+    id: integer().primaryKey(),
+    userId: text().references(() => users.id, { onDelete: "set null" }),
+    task: text({ enum: ["describe", "outfit", "clean"] }).notNull(),
+    provider: text({ enum: PROVIDERS }).notNull(),
+    model: text().notNull(),
+    inputTokens: integer().notNull().default(0),
+    outputTokens: integer().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ai_calls_created").on(t.createdAt)]
+)

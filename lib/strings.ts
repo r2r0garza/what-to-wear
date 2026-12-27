@@ -1,0 +1,297 @@
+import type { AiErrorCode, CleanerId, ProviderId } from "./ai/types.ts"
+import type { IdeaRefusal } from "./ideas.ts"
+import type { Category, Dare, Formality } from "./categories.ts"
+
+/** Every word the app shows. Translate this file to translate the app. */
+export const strings = {
+  back: "Back to the closet",
+  appName: "What to wear",
+  description: "Outfit ideas from the clothes you already own.",
+
+  login: {
+    name: "Name",
+    password: "Password",
+    submit: "Open the closet",
+    submitting: "Opening…",
+    wrong: "That name and password don't match. Try again.",
+    tooMany: "Too many tries. Wait 15 minutes and try again.",
+  },
+  menu: "Menu",
+  signOut: "Sign out",
+
+  aiErrors: {
+    setup: "The AI isn't set up yet.",
+    badKey: "The AI key was not accepted.",
+    signIn: "The ChatGPT sign-in has ended. Sign in again in Settings.",
+    badModel: "The AI model was not found.",
+    limit: "Today's AI limit is used up. Try again tomorrow.",
+    busy: "The AI is busy, or out of credit. Try again in a little while.",
+    refused: "The AI turned that down.",
+    invalid: "The AI's answer came back garbled.",
+    failed: "Something interrupted the AI.",
+  } satisfies Record<AiErrorCode, string>,
+
+  settings: {
+    title: "Settings",
+    provider: "AI provider",
+    providers: {
+      anthropic: "Anthropic",
+      openai: "OpenAI",
+      compatible: "OpenAI-compatible server",
+      codex: "ChatGPT plan (Codex)",
+      fake: "Pretend AI (for testing)",
+    } satisfies Record<ProviderId, string>,
+    fakeHint: "Makes up its answers. Needs no key and costs nothing.",
+    apiKey: "API key",
+    keySaved: "Saved. Leave empty to keep it.",
+    keyMissing: "Not set",
+    forgetKey: "Forget the saved key",
+    codex: {
+      hint: "Uses your ChatGPT subscription instead of an API key. OpenAI doesn't officially support this, so it may stop working without notice.",
+      signIn: "Sign in with ChatGPT",
+      signInAgain: "Sign in again",
+      signedIn: "Signed in to ChatGPT.",
+      signOut: "Sign out of ChatGPT when saving",
+      starting: "Getting a code…",
+      open: "Open the sign-in page",
+      codeLabel: "and enter this code:",
+      waiting: "Waiting for you to approve it there. Keep this page open.",
+      expired: "That code ran out. Sign in again to get a new one.",
+      failed: "The sign-in didn't work. Try again.",
+      done: "Signed in. The app now uses your ChatGPT plan.",
+    },
+    baseUrl: "Server address",
+    baseUrlHint: "Usually ends in /v1. Your key and photos are sent here.",
+    describeModel: "Model for describing photos",
+    outfitModel: "Model for outfit ideas",
+    modelHint: "It must be able to see pictures.",
+    chooseModel: "Choose a model",
+    modelsLoading: "Loading the models…",
+    modelsNeedKey: "Save first, and the models you can use appear here.",
+    modelsFailed: (reason: string) =>
+      `The models could not be loaded, so type the name. ${reason}`,
+    imageModelUnlisted:
+      "The ChatGPT plan doesn't list its image models. This is the one Codex uses.",
+    cleanUp: "Clean up new photos",
+    cleaners: {
+      off: "Off",
+      codex: "With the ChatGPT plan",
+      openai: "With an OpenAI key",
+      fake: "Pretend (for testing)",
+    } satisfies Record<CleanerId, string>,
+    cleanUpHints: {
+      off: "Removes the background and smooths out wrinkles. The real photo is always kept.",
+      codex:
+        "Uses your ChatGPT sign-in and counts toward your plan's limits. The real photo is always kept.",
+      openai:
+        "Costs a few cents per photo. OpenAI may ask you to verify your organization first. The real photo is always kept.",
+      fake: "Cuts an oval out of the photo, to show where the result goes.",
+    } satisfies Record<CleanerId, string>,
+    cleanUpKey: "OpenAI key",
+    cleanUpSignIn:
+      "Sign in first: choose the ChatGPT plan as the AI provider above. You can switch back afterwards.",
+    imageModel: "Model for cleaning up photos",
+    dailyLimit: "AI calls allowed per day, for everyone together",
+    today: (calls: number, tokens: string) =>
+      `Today so far: ${calls} ${calls === 1 ? "call" : "calls"}, ${tokens} tokens.`,
+    save: "Save and check",
+    saving: "Checking…",
+    invalid: "Something here isn't right. Check the address and the limit.",
+    notSaved: "Settings didn't save. Try again.",
+    connected: (n: number) =>
+      `Saved and connected. ${n} ${n === 1 ? "model" : "models"} to choose from.`,
+    notConnected: (reason: string) => `Saved, but the check failed. ${reason}`,
+    cleanUpNotConnected: (reason: string) =>
+      `Saved, but photo clean-up won't work yet. ${reason}`,
+  },
+
+  closet: {
+    add: "Add clothes",
+    addLabel: "Add photos of clothes",
+    railLabel: "Clothes in the closet",
+    filterLabel: "Show only",
+    scrollLeft: "Scroll clothes left",
+    scrollRight: "Scroll clothes right",
+    all: "All",
+    unnamed: "New piece",
+    unavailable: "Not available",
+    pinned: "Must include",
+    describing: "Describing…",
+    undescribed: "No description",
+    cleaning: "Cleaning up…",
+    describingAll: "Looking at your clothes. You can keep using the app.",
+    describeFailed: (n: number, reason: string) =>
+      `${n} ${n === 1 ? "photo is" : "photos are"} saved but not described. ${reason}`,
+    cleaningAll:
+      "Cleaning up your photos. Each takes a minute or two, and you can keep using the app.",
+    cleanFailed: (n: number, reason: string) =>
+      `${n} ${n === 1 ? "photo wasn't" : "photos weren't"} cleaned up, so you see the real ${n === 1 ? "one" : "ones"}. ${reason}`,
+    skipClean: "Leave as is",
+    retry: "Try again",
+    dropHere: "Drop the photos to hang them up",
+    sample:
+      "These are sample clothes to play with. Add photos of your own, one piece per photo, and they take over.",
+    count: (n: number) =>
+      `${n} ${n === 1 ? "piece" : "pieces"} in your closet. Tap one to edit it or build an outfit around it.`,
+    uploading: (i: number, total: number) =>
+      `Hanging up photo ${i} of ${total}…`,
+    tooManyPhotos: (max: number) =>
+      `That's a lot of clothes. Add up to ${max} photos at a time.`,
+    notAdded: (names: string, reason: string) =>
+      `Could not add ${names}. ${reason}`,
+  },
+
+  uploadErrors: {
+    tooBig: "Photos can be up to 25 MB.",
+    unreadable: "Use a JPEG, PNG, WebP or HEIC photo.",
+    full: "The closet is full. Remove some pieces to make room.",
+    signedOut: "You were signed out. Reload the page and sign in again.",
+    failed: "Something interrupted that. Try again.",
+  },
+
+  stylist: {
+    title: "Where are you going?",
+    event: "Describe the event",
+    eventHint:
+      "Office Christmas party at a restaurant. I want to look festive but not like a tree, and I'll be standing a lot.",
+    examplesLabel: "Examples",
+    examples: [
+      "Office Christmas party",
+      "Baby shower",
+      "Drinks with friends",
+      "Date night",
+      "Sunday family lunch",
+      "Work presentation",
+    ],
+    ask: "Give me outfit ideas",
+    stop: "Stop",
+    dare: "How adventurous?",
+    dares: {
+      easy: "Easy",
+      fresh: "Fresh",
+      bold: "Surprise me",
+    } satisfies Record<Dare, string>,
+    weather: "Weather or setting",
+    weatherHint: "Chilly evening, partly outdoors",
+    style: "Always keep in mind",
+    styleHint: "No high heels. I love color. I never tuck things in.",
+    styleRemembered: "Remembered for next time.",
+    styleSaved: "Saved.",
+    styleNotSaved: "This didn't save, but it still counts for today.",
+    mustInclude: "Must include:",
+    clearPins: "Clear",
+    working: {
+      new: "Going through the closet. This can take a minute or two, and you can lock your phone.",
+      more: "Digging deeper.",
+      change: "Changing that look.",
+    },
+    seconds: (n: number) => `${n}s`,
+    ready: "Your ideas are ready.",
+    exhausted: {
+      new: "Nothing in the closet makes a good outfit for this. Add clothes, or describe the event another way.",
+      more: "There are no more good combinations for this. Try being more adventurous.",
+      change: "The closet has nothing that would do that. Try another change.",
+    },
+    refusals: {
+      invalid: "Describe the event first, even in a few words.",
+      busy: "The stylist is still working on your last request.",
+      gone: "That idea is no longer here. Ask for new ones.",
+      incomplete:
+        "An outfit needs a dress, or a top and a bottom. Add one, or mark it as available.",
+      shoes: "Only one pair of shoes fits in an outfit. Take one off the list.",
+    } satisfies Record<IdeaRefusal | "invalid", string>,
+    ideas: "Try one of these",
+    twist: "The unexpected part",
+    how: "How to wear it",
+    gap: (item: string) => `Would finish it off: ${item}`,
+    change: "Change it",
+    changing: "Changing…",
+    changeLabel: (title: string) => `What would you change about ${title}?`,
+    changeHint: "Change something: flats, no skirt…",
+    more: "Three more ideas",
+    save: "Save look",
+    saved: "Saved",
+    reject: "Not for me",
+    rejected: (title: string) => `“${title}” is not for you.`,
+    undo: "Undo",
+    undoLabel: (title: string) => `Undo turning down ${title}`,
+    notDone: "That didn't save. Try again.",
+  },
+
+  looks: {
+    title: "Saved looks",
+    link: (n: number) => (n ? `Saved looks (${n})` : "Saved looks"),
+    empty: "Save an idea you like and it stays here for next time.",
+    rejectedTitle: "Not for me",
+    rejectedLink: (n: number) => (n ? `Not for me (${n})` : "Not for me"),
+    rejectedEmpty:
+      "Ideas you turn down are kept here, in case you change your mind.",
+    restored: (title: string) => `“${title}” is back with your ideas.`,
+    seeIdeas: "See your ideas",
+    wear: "I wore this",
+    wornOn: "Worn on",
+    notWorn: "Not worn",
+    gone: (n: number) =>
+      n === 1
+        ? "One piece is no longer in the closet."
+        : `${n} pieces are no longer in the closet.`,
+    allGone: "These pieces are no longer in the closet.",
+    remove: "Remove",
+    confirmTitle: "Remove this look?",
+    confirmText: "It leaves your saved looks. Your clothes stay in the closet.",
+    confirm: "Yes, remove it",
+    keep: "Keep it",
+  },
+
+  piece: {
+    name: "Name",
+    category: "Type",
+    formality: "How dressy",
+    formalityUnset: "Not set",
+    details: "Details",
+    detailsHint: "Color, fabric, fit, anything a stylist should know",
+    available: "Available to wear",
+    availableHint: "Turn off while it's in the laundry or lent out.",
+    pin: "Build an outfit around this",
+    unpin: "Stop building around this",
+    photoShown: "Photo to show",
+    cleanPhoto: "Cleaned up",
+    realPhoto: "Real photo",
+    cleanUp: "Clean up this photo",
+    cleanUpAgain: "Clean it up again",
+    cleaningUp: "Cleaning up the photo…",
+    photoNotChanged: "That didn't work. Try again.",
+    describe: "Describe it for me",
+    describing: "Looking at the photo…",
+    save: "Save changes",
+    saving: "Saving…",
+    notSaved: "Changes didn't save. Try again.",
+    remove: "Remove from closet",
+    close: "Close",
+    confirmTitle: "Remove this piece?",
+    confirmText: "Its photo is deleted for good.",
+    confirm: "Remove it",
+    keep: "Keep it",
+    notRemoved: "It wasn't removed. Try again.",
+  },
+
+  categories: {
+    Dresses: "Dresses",
+    Tops: "Tops",
+    Knitwear: "Knitwear",
+    Bottoms: "Bottoms",
+    Jackets: "Jackets",
+    Shoes: "Shoes",
+    Bags: "Bags",
+    Accessories: "Accessories",
+    Other: "Other",
+  } satisfies Record<Category, string>,
+
+  formalities: {
+    casual: "Casual",
+    smart: "Smart",
+    dressy: "Dressy",
+  } satisfies Record<Formality, string>,
+}
+
+export type UploadError = keyof typeof strings.uploadErrors
