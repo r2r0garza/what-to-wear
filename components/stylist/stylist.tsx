@@ -4,6 +4,16 @@ import { useEffect, useRef, useState, useTransition } from "react"
 import { ChevronDownIcon } from "lucide-react"
 import { askForIdeas, rememberStyle, stopAsking } from "@/app/actions"
 import { pieceName, type AnyPiece } from "@/components/closet/piece-art"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Field,
@@ -24,6 +34,45 @@ import { StyleOffer, StyleSummary } from "./style-offer"
 import { TripDates } from "./trip-dates"
 
 const t = strings.stylist
+
+type Question =
+  | {
+      kind: "new"
+      event: string
+      dates?: { from: string; to: string } | null
+    }
+  | { kind: "more" }
+  | { kind: "change"; ideaId: string; change: string }
+
+/** Problems that asking again may solve. */
+const WORTH_RETRYING = [
+  "busy",
+  "failed",
+  "invalid",
+  "noTop",
+  "noShoes",
+  "noPin",
+]
+
+/** Why the last request came to nothing, if something went wrong. */
+function failureOf(request: IdeasView["request"]) {
+  switch (request?.status) {
+    case undefined:
+    case "idle":
+    case "pending":
+    case "stopped":
+    case "dates":
+    case "exhausted":
+      return null
+    case "invalid":
+    case "noTop":
+    case "noShoes":
+    case "noPin":
+      return t.failed[request.status]
+    default:
+      return strings.aiErrors[request!.status]
+  }
+}
 
 function Seconds({ since }: { since: number }) {
   const [now, setNow] = useState(since)
@@ -100,18 +149,15 @@ export function Stylist({
       ?.scrollIntoView({ block: "start", behavior: smooth() })
   }, [ids])
 
-  const ask = (
-    what:
-      | {
-          kind: "new"
-          event: string
-          dates?: { from: string; to: string } | null
-        }
-      | { kind: "more" }
-      | { kind: "change"; ideaId: string; change: string }
-  ) =>
+  // Pops up once per failure, and not again for an old one after a reload.
+  const failure = failureOf(request)
+  const [seenFailure, setSeenFailure] = useState(failure && request?.startedAt)
+  const [question, setQuestion] = useState<Question>()
+
+  const ask = (what: Question) =>
     startTransition(async () => {
       setProblem("")
+      setQuestion(what)
       setArrived(true)
       setAskedAt(what.kind === "change" ? what.ideaId : what.kind)
       let input: object = what
@@ -148,7 +194,7 @@ export function Stylist({
     // A trip's dates have their own card.
     if (status === "dates" || status === "stopped") return ""
     if (status === "exhausted") return t.exhausted[kind]
-    if (status !== "idle") return strings.aiErrors[status]
+    if (failure) return failure
     return arrived && !sending && ideas.length ? t.ready : ""
   }
 
@@ -158,6 +204,36 @@ export function Stylist({
 
   return (
     <main>
+      {request && (
+        <AlertDialog
+          open={!!failure && !sending && seenFailure !== request.startedAt}
+          onOpenChange={(open) => !open && setSeenFailure(request.startedAt)}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {t.failed.title[request.kind]}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {failure} {t.failed.safe}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t.failed.close}</AlertDialogCancel>
+              {question && WORTH_RETRYING.includes(request.status) && (
+                <AlertDialogAction
+                  onClick={() => {
+                    setSeenFailure(request.startedAt)
+                    ask(question)
+                  }}
+                >
+                  {t.failed.retry}
+                </AlertDialogAction>
+              )}
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
       <section className="page-width pt-9 pb-10">
         {!view.styleAnswers && <StyleOffer />}
         <h2 className="text-[clamp(26px,4vw,34px)]">{t.title}</h2>

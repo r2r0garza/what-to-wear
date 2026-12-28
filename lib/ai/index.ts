@@ -172,7 +172,7 @@ function parse<T>(reply: AiReply, schema: z.ZodType<T>) {
 
 /**
  * Asks the active provider and returns a checked answer. An unusable answer is
- * asked for once more. Every try counts toward the daily limit. When stopped
+ * asked for once more, saying what was wrong with it if known. Every try counts toward the daily limit. When stopped
  * by the signal, it throws the signal's reason instead of an AiError.
  */
 export async function ask<T>({
@@ -185,8 +185,9 @@ export async function ask<T>({
   userId: string
   task: "describe" | "read" | "outfit"
   schema: z.ZodType<T>
-  /** Checks a schema cannot express, such as whether each id exists. */
-  isValid: (answer: T) => boolean
+  /** Checks a schema cannot express, such as whether each id exists. Returns
+   * true, or else what is wrong when that helps the AI do better. */
+  isValid: (answer: T) => boolean | string
   fake: () => T
 }): Promise<T> {
   const { id, provider, dailyLimit, ...connection } = connect(activeProvider())
@@ -194,16 +195,24 @@ export async function ask<T>({
     task === "describe" ? connection.describeModel : connection.outfitModel
   if (!model) throw new AiError("setup")
 
+  let { content } = request
   for (let attempt = 1; attempt <= 2; attempt++) {
     const reply = await counted(
       { userId, task, provider: id, model, dailyLimit },
-      () => provider.ask(connection, { ...request, model, schema }),
+      () => provider.ask(connection, { ...request, content, model, schema }),
       request.signal
     )
     if (reply.refused) throw new AiError("refused")
     const answer = parse(reply, schema)
-    if (answer && isValid(answer)) return answer
-    console.error(`AI ${task}: unusable answer, try ${attempt} of 2`)
+    const verdict = answer ? isValid(answer) : false
+    if (answer && verdict === true) return answer
+    console.error(
+      `AI ${task}: unusable answer, try ${attempt} of 2: ${verdict || "not in the expected form"}`
+    )
+    if (verdict) {
+      const text = `You answered this before, and the answer could not be used: ${verdict} Answer again in full without that mistake.`
+      content = [...request.content, { text }]
+    }
   }
   throw new AiError("invalid")
 }

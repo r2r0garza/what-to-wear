@@ -230,27 +230,99 @@ describe("with a small closet", () => {
   })
 
   it("refuses outfits that break a rule, and asks once more", async () => {
-    for (const bad of [
-      [DRESS, 99], // not a piece
-      [DRESS, 0],
-      [DRESS, DRESS],
-      [DRESS, 4, 5], // two pairs of shoes
-      [TOP, 4], // no bottom
-      [DRESS], // no shoes, though the closet has some
-      [TOP, JEANS, 4], // without the pinned dress
-    ]) {
+    for (const [bad, reason] of [
+      [[DRESS, 99], "invalid"], // not a piece
+      [[DRESS, 0], "invalid"],
+      [[DRESS, DRESS], "invalid"],
+      [[DRESS, 4, 5], "invalid"], // two pairs of shoes
+      [[DRESS], "noShoes"], // though the closet has some
+      [[TOP, JEANS, 4], "noPin"], // without the pinned dress
+    ] as const) {
       app.requestIdeas("ana", { ...party, pins: [ids.dress] })
-      answers = [() => reply(outfit(bad)), () => reply(outfit(bad))]
+      answers = [() => reply(outfit([...bad])), () => reply(outfit([...bad]))]
       sent = []
       await app.runIdeas("ana")
-      expect(view().request?.status, String(bad)).toBe("invalid")
+      expect(view().request?.status, String(bad)).toBe(reason)
       expect(sent).toHaveLength(2)
+      expect(sent[1].text).toContain("could not be used: an outfit")
       expect(sent[0].text).toContain("MUST INCLUDE in every outfit: 1\n")
     }
+    app.requestIdeas("ana", party)
+    answers = [() => reply(outfit([TOP, 4])), () => reply(outfit([TOP, 4]))]
+    await app.runIdeas("ana")
+    expect(view().request?.status).toBe("invalid") // no bottom
+
     app.requestIdeas("ana", { ...party, pins: [ids.dress] })
     answers = [() => reply(outfit([TOP, 4])), () => reply(outfit([DRESS, 4]))]
     await app.runIdeas("ana")
     expect(view().ideas).toHaveLength(1)
+  })
+
+  it("asks again after repeats, and shows them when there is nothing else", async () => {
+    const ask = async (...replies: ReturnType<typeof outfit>[]) => {
+      sent = []
+      app.requestIdeas("ana", party)
+      answers = replies.map((look) => () => reply(look))
+      await app.runIdeas("ana")
+      expect(sent).toHaveLength(replies.length)
+      return view().request?.status
+    }
+    await ask(outfit([DRESS, 4], "First"))
+    await ask(outfit([DRESS, 4]), outfit([DRESS, 5], "New"))
+    expect(sent[1].text).toContain("already suggested")
+    expect(view().ideas.map((i) => i.title)).toEqual(["New"])
+
+    expect(await ask(outfit([5, DRESS]), outfit([DRESS, 5], "Again"))).toBe(
+      "idle"
+    )
+    expect(view().ideas.map((i) => i.title)).toEqual(["Again"])
+
+    app.rejectIdea("ana", view().ideas[0].id)
+    expect(await ask(outfit([DRESS, 5]), outfit([DRESS, 5]))).toBe("exhausted")
+  })
+
+  it("keeps the good ideas when only some break a rule twice", async () => {
+    app.requestIdeas("ana", party)
+    answers = [
+      () => reply(outfit([DRESS, 4], "Good"), outfit([TOP, JEANS], "Bad")),
+      () => reply(outfit([TOP, JEANS], "Bad")),
+    ]
+    await app.runIdeas("ana")
+    expect(view().request?.status).toBe("idle")
+    expect(view().ideas.map((i) => i.title)).toEqual(["Good"])
+  })
+
+  it("wants a top under a jacket, unless a change takes it off", async () => {
+    await add("Suit jacket", "Jackets")
+    const JACKET = 4 // The shoes move to 5 and 6.
+    const ask = async (...pieces: number[]) => {
+      app.requestIdeas("ana", party)
+      answers = [() => reply(outfit(pieces)), () => reply(outfit(pieces))]
+      await app.runIdeas("ana")
+      return view().request?.status
+    }
+    expect(await ask(JACKET, JEANS, 5)).toBe("noTop")
+    expect(await ask(DRESS, JACKET, 5)).toBe("idle")
+    app.requestIdeas("ana", {
+      kind: "change",
+      ideaId: view().ideas[0].id,
+      change: "Pants, and no shirt",
+      dare: "easy",
+    })
+    answers = [() => reply(outfit([JACKET, JEANS, 5]))]
+    await app.runIdeas("ana")
+    expect(view().request?.status).toBe("idle")
+    expect(await ask(JACKET, TOP, JEANS, 5)).toBe("idle")
+
+    app.updatePiece("ana", ids.top, {
+      name: "Top",
+      category: "Tops",
+      details: "",
+      formality: null,
+      available: false,
+    })
+    // Without the top, the others move up one.
+    expect(await ask(JACKET - 1, JEANS - 1, 5)).toBe("idle")
   })
 
   it("keeps to what the ideas on screen were built around", async () => {
@@ -311,7 +383,7 @@ describe("with a small closet", () => {
     expect(view().ideas.map((i) => i.title)).toEqual(["A look", "Second"])
 
     app.requestIdeas("ana", { kind: "more", ...brief })
-    answers = [() => reply(outfit([TOP, JEANS, 4]))]
+    answers = Array(2).fill(() => reply(outfit([TOP, JEANS, 4])))
     await app.runIdeas("ana")
     expect(view().request?.status).toBe("exhausted")
     expect(view().ideas).toHaveLength(2)
@@ -350,7 +422,7 @@ describe("with a small closet", () => {
         change: request,
         ...brief,
       })
-      answers = [() => reply(outfit(pieces))]
+      answers = Array(2).fill(() => reply(outfit(pieces)))
       await app.runIdeas("ana")
       return view().request?.status
     }
@@ -412,7 +484,7 @@ describe("with a small closet", () => {
     })
     app.requestIdeas("ana", { ...party, event: "Dinner" })
     sent = []
-    answers = [() => reply(outfit([1, 2, 3]))]
+    answers = Array(2).fill(() => reply(outfit([1, 2, 3])))
     await app.runIdeas("ana")
     expect(sent[0].text).toMatch(/SAVED.*\n- Loved, for "Party": Dress \+ /)
     expect(sent[0].text).toMatch(

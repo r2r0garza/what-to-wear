@@ -695,6 +695,24 @@ test("suggests outfits, changes one, finds more and stops", async ({
   await expect(
     page.getByRole("button", { name: "Give me outfit ideas" })
   ).toBeEnabled()
+
+  // A failure pops up, and can be tried again from there.
+  await page.getByLabel("Describe the event").fill("Nonsense party")
+  await page.getByRole("button", { name: "Give me outfit ideas" }).click()
+  const popUp = page.getByRole("alertdialog")
+  await expect(popUp).toContainText("No outfit ideas this time")
+  await expect(popUp).toContainText("The AI tried twice")
+  await shot(page, "ideas-failed")
+  await popUp.getByRole("button", { name: "Try again" }).click()
+  await expect(popUp).toBeHidden()
+  await expect(popUp).toBeVisible()
+  await popUp.getByRole("button", { name: "Close" }).click()
+  await expect(popUp).toBeHidden()
+  await expect(news).toContainText("The AI tried twice")
+  await expect(cards).toHaveCount(6)
+  await page.reload()
+  await expect(news).toContainText("The AI tried twice")
+  await expect(popUp).toBeHidden()
 })
 
 test("saves, rejects and wears looks", async ({ page }) => {

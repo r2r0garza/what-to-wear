@@ -163,7 +163,7 @@ export const strings = {
     retry: "Try again",
     dropHere: "Drop the photos to hang them up",
     sample:
-      "These are sample clothes to play with. Add photos of your own, one piece per photo, and they take over.",
+      "These are sample clothes to play with. Add photos of your own, one piece per photo, and they take over. For a suit, add the jacket and the pants as separate photos and give them similar names.",
     count: (n: number) =>
       `${n} ${n === 1 ? "piece" : "pieces"} in your closet. Tap one to edit it or build an outfit around it.`,
     uploading: (i: number, total: number) =>
@@ -251,6 +251,24 @@ export const strings = {
       new: "Nothing in the closet makes a good outfit for this. Add clothes, or describe the event another way.",
       more: "There are no more good combinations for this. Try being more adventurous.",
       change: "The closet has nothing that would do that. Try another change.",
+    },
+    failed: {
+      title: {
+        new: "No outfit ideas this time",
+        more: "No more ideas this time",
+        change: "That look didn't change",
+      },
+      safe: "Your closet and the ideas you already had are safe.",
+      retry: "Try again",
+      close: "Close",
+      invalid:
+        "The AI tried twice, but its outfits didn't work, for example with a piece you don't own or no bottom. Trying again often helps.",
+      noTop:
+        "The AI tried twice, but left out the shirt under a jacket. Try again, or add a top that suits this event.",
+      noShoes:
+        "The AI tried twice, but left out the shoes. Try again, or say in the event which shoes you want.",
+      noPin:
+        "The AI tried twice, but left out a piece you chose. Try again, or build around fewer pieces.",
     },
     refusals: {
       invalid: "Describe the event first, even in a few words.",

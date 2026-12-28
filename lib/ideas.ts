@@ -19,6 +19,7 @@ import type { StyleAnswers } from "./style-questions.ts"
 import {
   countShoes,
   isComplete,
+  OutfitError,
   suggestOutfits,
   type WardrobePiece,
 } from "./stylist.ts"
@@ -324,6 +325,7 @@ async function findIdeas(
       pieces: ideas.pieces,
       title: ideas.title,
       day: ideas.day,
+      rejectedAt: ideas.rejectedAt,
     })
     .from(ideas)
     .where(
@@ -386,6 +388,10 @@ async function findIdeas(
       // A change may ask to take one off.
       pins: changing ? [] : pins,
       seen: seen.map((idea) => idea.pieces),
+      // Asked afresh, an earlier idea is better than none. Not a rejected one.
+      never: seen
+        .filter((idea) => kind !== "new" || idea.rejectedAt)
+        .map((idea) => idea.pieces),
       liked: taste(savedBy(userId).limit(LIKED).all()),
       disliked: taste(rejectedBy(userId).limit(DISLIKED).all()),
       count,
@@ -474,8 +480,9 @@ export async function runIdeas(userId: string) {
     })
   } catch (error) {
     if (controller.signal.aborted) return
-    if (!(error instanceof AiError)) console.error("Ideas failed:", error)
-    finish(error instanceof AiError ? error.code : "failed")
+    const known = error instanceof AiError || error instanceof OutfitError
+    if (!known) console.error("Ideas failed:", error)
+    finish(known ? error.code : "failed")
   } finally {
     running.delete(runId)
   }

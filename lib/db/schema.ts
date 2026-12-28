@@ -1,6 +1,11 @@
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 import { AI_ERRORS, CLEANERS, PROVIDERS } from "../ai/types.ts"
-import { CATEGORIES, DARES, FORMALITIES } from "../categories.ts"
+import {
+  CATEGORIES,
+  DARES,
+  FORMALITIES,
+  OUTFIT_PROBLEMS,
+} from "../categories.ts"
 import type { Asked, Day, Occasion, Reading } from "../occasion.ts"
 import type { StyleAnswers } from "../style-questions.ts"
 
@@ -84,7 +89,15 @@ export const ideaRequests = sqliteTable("idea_requests", {
   // "dates" means a trip's dates are needed first, and "exhausted" that the AI
   // found no further outfit worth showing.
   status: text({
-    enum: ["idle", "pending", "stopped", "dates", "exhausted", ...AI_ERRORS],
+    enum: [
+      "idle",
+      "pending",
+      "stopped",
+      "dates",
+      "exhausted",
+      ...AI_ERRORS,
+      ...OUTFIT_PROBLEMS,
+    ],
   }).notNull(),
   startedAt: integer({ mode: "timestamp_ms" }).notNull(),
 })

@@ -77,12 +77,18 @@ const answers = {
   },
 }
 
-// A server that never answers, for trying the Stop button.
+// A server that never answers, for trying the Stop button. Except for one
+// event, which gets an answer nobody can use.
 const HANGS = "http://slow.test/v1/chat/completions"
 
 const realFetch = globalThis.fetch
 globalThis.fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : input)
+  if (url.href === HANGS && String(init.body).includes("Nonsense party")) {
+    return json({
+      choices: [{ message: { content: "{}" }, finish_reason: "stop" }],
+    })
+  }
   if (url.href === HANGS) {
     return new Promise((_, reject) =>
       init.signal.addEventListener("abort", () => reject(init.signal.reason))
