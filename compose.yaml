@@ -6,6 +6,7 @@ services:
     stop_grace_period: 30s
     environment:
       APP_SECRET: ${APP_SECRET:?Make one with openssl rand -base64 32}
+      MANNEQUIN: ${MANNEQUIN:-off}
     volumes:
       - closet:/data
     ports:

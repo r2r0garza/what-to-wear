@@ -2,6 +2,7 @@ import { after } from "next/server"
 import { Home } from "@/components/home"
 import { activeCleaner } from "@/lib/ai/settings"
 import { ideasView } from "@/lib/ideas"
+import { canDress } from "@/lib/mannequin"
 import { runPending } from "@/lib/pending"
 import { listPieces } from "@/lib/pieces"
 import { requireUser } from "@/lib/session"
@@ -26,6 +27,7 @@ export default async function Page() {
       buyingCount={listTryouts(user.id).length}
       isAdmin={user.isAdmin}
       canClean={!!activeCleaner()}
+      canDress={canDress()}
     />
   )
 }

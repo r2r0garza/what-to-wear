@@ -1,8 +1,8 @@
 import { after } from "next/server"
 import { LooksPage } from "@/components/stylist/looks-page"
 import { SavedLooks } from "@/components/stylist/saved-looks"
-import { activeCleaner } from "@/lib/ai/settings"
 import { savedLooks } from "@/lib/ideas"
+import { canDress } from "@/lib/mannequin"
 import { runPending } from "@/lib/pending"
 import { listPieces } from "@/lib/pieces"
 import { requireUser } from "@/lib/session"
@@ -20,7 +20,7 @@ export default async function SavedLooksPage() {
       <SavedLooks
         looks={looks}
         all={listPieces(user.id)}
-        canDress={!!activeCleaner()}
+        canDress={canDress()}
       />
     </LooksPage>
   )

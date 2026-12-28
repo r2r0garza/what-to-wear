@@ -51,6 +51,7 @@ beforeEach(async () => {
   vi.resetModules()
   delete (globalThis as { __db?: unknown }).__db
   process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "wear-mannequin-"))
+  vi.stubEnv("MANNEQUIN", "on")
   sent = []
   vi.stubGlobal("fetch", async (url: string | URL, init: RequestInit = {}) => {
     // The OpenAI SDK first checks locally that fetch can send forms.
@@ -103,7 +104,17 @@ beforeEach(async () => {
     })
     .run()
 })
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllEnvs()
+})
+
+it("does nothing while it is turned off", () => {
+  vi.stubEnv("MANNEQUIN", undefined)
+  expect(app.canDress()).toBe(false)
+  app.requestMannequin("ana", "look")
+  expect(look().mannequinStatus).toBe("idle")
+})
 
 it("dresses the mannequin that fits their clothes, for their eyes only", async () => {
   app.saveStyleAnswers("ana", { clothes: ["mens"] })

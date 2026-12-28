@@ -66,6 +66,8 @@ They are checked at startup, and the app stops with a message if one is wrong.
 - `PORT`: port of the production server, 3000 unless set.
 - `HOSTNAME`: address the production server listens on, all of them unless set.
   Use `127.0.0.1` when the reverse proxy runs on the same machine.
+- `MANNEQUIN`: `on` lets everyone see looks on a mannequin, `off` unless set.
+  Each picture takes a minute or two and one AI call.
 - `DEV_ORIGINS`: development only, see above.
 
 ## Run it in Docker, behind a Cloudflare tunnel

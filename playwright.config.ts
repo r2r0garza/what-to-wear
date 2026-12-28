@@ -39,6 +39,7 @@ export default defineConfig({
       PORT: String(port),
       DATA_DIR: dataDir,
       APP_SECRET: process.env.APP_SECRET!,
+      MANNEQUIN: "on",
       NODE_OPTIONS: `--import=${path.resolve("tests/e2e/fake-openai.mjs")}`,
     },
   })),

@@ -45,7 +45,7 @@ export function LookCard({
   /** One level below the heading the cards are under. */
   heading?: "h2" | "h3"
   showEvent?: boolean
-  /** Offers a picture of the look on a mannequin. */
+  /** Offers and shows pictures of the look on a mannequin. */
   canDress?: boolean
   photosClassName: string
   children?: React.ReactNode
@@ -59,7 +59,7 @@ export function LookCard({
   const { mannequinStatus: status } = look
   const dressing = pending || status === "pending"
   // With a piece gone, the picture would show what they no longer have.
-  const mannequin = !gone && look.mannequinId
+  const mannequin = canDress && !gone && look.mannequinId
   const dressed = mannequin && !flat
   return (
     <article
@@ -112,7 +112,7 @@ export function LookCard({
             </figure>
           )
         })}
-        {!gone && (mannequin || canDress) && (
+        {!gone && canDress && (
           <div className="col-span-full flex flex-wrap items-center justify-center gap-2">
             {mannequin && (
               <ToggleGroup

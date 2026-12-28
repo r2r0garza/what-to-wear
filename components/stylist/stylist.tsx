@@ -93,7 +93,7 @@ export function Stylist({
   view,
   all,
   pinned,
-  canClean,
+  canDress,
   weather,
   onWeather,
   onClearPins,
@@ -102,8 +102,8 @@ export function Stylist({
   view: IdeasView
   all: AnyPiece[]
   pinned: AnyPiece[]
-  /** Whether there is an AI that makes pictures. */
-  canClean: boolean
+  /** Whether looks can be shown on a mannequin. */
+  canDress: boolean
   weather: string
   onWeather: (weather: string) => void
   onClearPins: () => void
@@ -448,7 +448,7 @@ export function Stylist({
               all={all}
               // Only when a look brought back was for something else.
               showEvent={ideas.some((other) => other.event !== idea.event)}
-              canDress={canClean}
+              canDress={canDress}
               canKeep={!all.some((p) => "drawing" in p)}
               busy={busy}
               news={askedAt === idea.id && statusText()}

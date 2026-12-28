@@ -6,6 +6,7 @@ import { AiError } from "./ai/types.ts"
 import { db } from "./db/index.ts"
 import { ideas, users } from "./db/schema.ts"
 import { STOPS_ALL } from "./describe.ts"
+import { readEnv } from "./env.ts"
 import { deletePhoto, processCutOut, readPhoto, savePhoto } from "./photos.ts"
 import { listPieces, type Piece } from "./pieces.ts"
 import type { StyleAnswers } from "./style-questions.ts"
@@ -48,8 +49,12 @@ const waiting = (userId: string, ids?: string[]) =>
     ids && inArray(ideas.id, ids)
   )
 
+/** Whether looks can be shown on a mannequin. */
+export const canDress = () => readEnv().MANNEQUIN === "on" && !!activeCleaner()
+
 /** Queues a picture of a look. dressPending then makes it. */
 export const requestMannequin = (userId: string, id: string) =>
+  canDress() &&
   db()
     .update(ideas)
     .set({ mannequinStatus: "pending" })

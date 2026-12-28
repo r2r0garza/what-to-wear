@@ -8,6 +8,8 @@ const schema = z.object({
   APP_SECRET: z
     .string("Missing. Make one with: openssl rand -base64 32")
     .min(32, "Needs 32 characters. Make one with: openssl rand -base64 32"),
+  // Pictures of looks on a mannequin. Off, since each takes a slow AI call.
+  MANNEQUIN: z.enum(["on", "off"]).default("off"),
 })
 
 export function readEnv(source: NodeJS.ProcessEnv = process.env) {

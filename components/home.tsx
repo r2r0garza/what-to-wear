@@ -16,6 +16,7 @@ export function Home({
   buyingCount,
   isAdmin,
   canClean,
+  canDress,
 }: {
   pieces: Piece[]
   stylist: IdeasView
@@ -23,6 +24,7 @@ export function Home({
   buyingCount: number
   isAdmin: boolean
   canClean: boolean
+  canDress: boolean
 }) {
   const all: AnyPiece[] = pieces.length ? pieces : SAMPLE_CLOTHES
   const { request } = stylist
@@ -74,7 +76,7 @@ export function Home({
         view={stylist}
         all={all}
         pinned={pinned}
-        canClean={canClean}
+        canDress={canDress}
         weather={weather}
         onWeather={setWeather}
         onClearPins={() => setPins([])}
