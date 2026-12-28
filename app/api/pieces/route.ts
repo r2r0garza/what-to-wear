@@ -32,7 +32,8 @@ export async function POST(request: Request) {
   const data = await readBody(request)
   if (!data) return refuse(413, "tooBig")
   try {
-    const id = await addPiece(user.id, data)
+    const considering = new URL(request.url).searchParams.has("considering")
+    const id = await addPiece(user.id, data, considering)
     // The photo is safe by now, whatever happens to its description.
     after(() => runPending(user.id))
     return Response.json({ id }, { status: 201 })

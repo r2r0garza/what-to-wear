@@ -1,33 +1,26 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRef, useState } from "react"
 import { SAMPLE_CLOTHES } from "@/lib/sample-clothes"
 import type { IdeasView } from "@/lib/ideas"
 import type { Piece } from "@/lib/pieces"
 import { Closet } from "./closet/closet"
 import type { AnyPiece } from "./closet/piece-art"
 import { Stylist } from "./stylist/stylist"
-
-/** Reloads the page's data every few seconds while the AI is at work. */
-function useRefreshWhile(active: boolean) {
-  const router = useRouter()
-  useEffect(() => {
-    if (!active) return
-    const timer = setInterval(() => router.refresh(), 2500)
-    return () => clearInterval(timer)
-  }, [active, router])
-}
+import { useRefreshWhile } from "./use-refresh-while"
 
 /** The closet and the stylist below it, which share the pinned pieces. */
 export function Home({
   pieces,
   stylist,
+  buyingCount,
   isAdmin,
   canClean,
 }: {
   pieces: Piece[]
   stylist: IdeasView
+  /** How many pieces they are thinking of buying. */
+  buyingCount: number
   isAdmin: boolean
   canClean: boolean
 }) {
@@ -69,6 +62,7 @@ export function Home({
             ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]
           )
         }
+        buyingCount={buyingCount}
         savedCount={stylist.savedCount}
         rejectedCount={stylist.rejectedCount}
         formRef={formRef}

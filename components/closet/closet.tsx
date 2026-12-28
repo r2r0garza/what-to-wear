@@ -21,6 +21,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { CATEGORIES } from "@/lib/categories"
 import type { Piece } from "@/lib/pieces"
 import { strings } from "@/lib/strings"
+import { cn } from "@/lib/utils"
 import type { AnyPiece } from "./piece-art"
 import { PieceDialog } from "./piece-dialog"
 import { Rail } from "./rail"
@@ -67,6 +68,7 @@ export function Closet({
   all,
   pins,
   onPin,
+  buyingCount,
   savedCount,
   rejectedCount,
   formRef,
@@ -78,6 +80,7 @@ export function Closet({
   all: AnyPiece[]
   pins: string[]
   onPin: (id: string) => void
+  buyingCount: number
   savedCount: number
   rejectedCount: number
   /** Where to go after pinning a piece. */
@@ -143,14 +146,14 @@ export function Closet({
                 <Button
                   variant="outline"
                   size="icon"
-                  className="md:hidden"
+                  className="lg:hidden"
                   aria-label={strings.menu}
                 />
               }
             >
               <MenuIcon />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52 md:hidden">
+            <DropdownMenuContent align="end" className="w-60 lg:hidden">
               {links.map(([href, label]) => (
                 <DropdownMenuItem
                   key={href}
@@ -168,8 +171,8 @@ export function Closet({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <div className="flex w-full items-center gap-x-2.5 md:w-auto">
-            <div className="hidden items-center gap-x-2.5 md:flex">
+          <div className="flex w-full items-center gap-x-2.5">
+            <div className="-ml-4 hidden flex-1 flex-wrap items-center gap-x-1 lg:flex">
               {links.map(([href, label]) => (
                 <Link
                   key={href}
@@ -186,12 +189,22 @@ export function Closet({
               </form>
             </div>
             <Button
-              className="w-full md:w-auto"
+              className="flex-auto px-3 sm:px-4.5 lg:flex-none"
               disabled={!!progress}
               onClick={() => fileInput.current?.click()}
             >
               {t.add}
             </Button>
+            <Link
+              href="/buying"
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                // Narrower on phones, so both fit on one line.
+                "flex-auto px-3 sm:px-4.5 lg:flex-none"
+              )}
+            >
+              {strings.buying.link(buyingCount)}
+            </Link>
             <input
               ref={fileInput}
               type="file"

@@ -875,3 +875,80 @@ test("can be installed, and tells the server how it is", async ({
   }
   expect((await request.get("/apple-icon.png")).status()).toBe(200)
 })
+
+test("tries something on before buying it", async ({ page }) => {
+  const user = `buying-${test.info().project.name}`
+  createAccount(user, "--admin")
+  await signIn(page, user)
+  await go(page, "Settings")
+  await page.getByLabel("AI provider").selectOption("fake")
+  await page.getByLabel("Clean up new photos").selectOption("off")
+  await page.getByRole("button", { name: "Save and check" }).click()
+  await expect(page.getByText("Saved and connected")).toBeVisible()
+  await page.getByRole("link", { name: "Back to the closet" }).click()
+
+  const rail = page.getByRole("group", { name: "Clothes in the closet" })
+  await page
+    .getByLabel("Add photos of clothes")
+    .setInputFiles(photo("sideways.jpg"))
+  await rail.getByRole("button", { name: "Pretend blue shirt" }).click()
+  await page.getByLabel("Name").fill("Blue jeans")
+  await page.getByLabel("Type").selectOption("Bottoms")
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(rail.getByRole("button", { name: "Blue jeans" })).toBeVisible()
+
+  await page.getByRole("link", { name: "Thinking of buying" }).click()
+  await expect(page).toHaveURL(/\/buying$/)
+  await shot(page, "buying-empty")
+  const add = page.getByLabel("Add a photo of something you may buy")
+  const items = page.getByRole("article", { name: "Pretend blue shirt" })
+  await add.setInputFiles(photo("sideways.heic"))
+  await expect(items).toContainText("1 good outfit with 1 piece you own", {
+    timeout: 15_000,
+  })
+  await expect(items.getByRole("article")).toContainText("Pretend party")
+  await shot(page, "buying")
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+  ).toBe(true)
+  await items.getByRole("article").scrollIntoViewIfNeeded()
+  await shot(page, "buying-look")
+
+  // Not in the closet yet.
+  await page.getByRole("link", { name: "Back to the closet" }).click()
+  await expect(rail.getByRole("button")).toHaveCount(1)
+  await shot(page, "buying-link")
+  if (test.info().project.name === "phone") {
+    // Both buttons stay on one line, even on small phones.
+    const top = async (name: string) =>
+      (await page.locator("header").getByText(name).boundingBox())!.y
+    await page.setViewportSize({ width: 360, height: 740 })
+    expect(await top("Thinking of buying (1)")).toBe(await top("Add clothes"))
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      )
+    ).toBe(true)
+    await page.setViewportSize({ width: 390, height: 844 })
+  }
+  await page.getByRole("link", { name: "Thinking of buying (1)" }).click()
+
+  await add.setInputFiles(photo("sideways.jpg"))
+  await expect(items).toHaveCount(2, { timeout: 15_000 })
+  await items.first().getByRole("button", { name: "Not buying it" }).click()
+  await page.getByRole("button", { name: "Yes, forget it" }).click()
+  await expect(items).toHaveCount(1)
+
+  await items.getByRole("button", { name: "I bought it" }).click()
+  await shot(page, "buying-bought")
+  await page.getByRole("button", { name: "Keep the outfits" }).click()
+  await expect(items).toHaveCount(0)
+  await page.getByRole("link", { name: "Back to the closet" }).click()
+  await expect(
+    rail.getByRole("button", { name: "Pretend blue shirt" })
+  ).toBeVisible()
+  await go(page, "Saved looks (1)")
+  await expect(page.getByRole("article")).toContainText("Pretend blue shirt")
+})

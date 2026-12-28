@@ -42,7 +42,7 @@ export function LookCard({
   heading?: "h2" | "h3"
   showEvent?: boolean
   photosClassName: string
-  children: React.ReactNode
+  children?: React.ReactNode
 }) {
   const pieces = look.pieces.flatMap((id) => all.find((p) => p.id === id) ?? [])
   const gone = look.pieces.length - pieces.length

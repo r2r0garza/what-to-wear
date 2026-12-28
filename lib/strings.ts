@@ -434,6 +434,45 @@ export const strings = {
     },
   },
 
+  buying: {
+    title: "Thinking of buying",
+    link: (n: number) =>
+      n ? `Thinking of buying (${n})` : "Thinking of buying",
+    intro:
+      "Take a photo in the store, or use a screenshot. You'll see what it goes with in your closet before you pay for it.",
+    add: "Add something",
+    addLabel: "Add a photo of something you may buy",
+    uploading: "Sending the photo…",
+    looking: "Looking at the photo…",
+    working:
+      "Trying it with your clothes. This can take a minute or two, and you can lock your phone.",
+    result: (looks: number, pieces: number) =>
+      looks
+        ? `${looks} good ${looks === 1 ? "outfit" : "outfits"} with ${pieces} ${pieces === 1 ? "piece" : "pieces"} you own.`
+        : "No good outfits with what you own.",
+    looks: (n: number) => (n === 1 ? "1 outfit" : `${n} outfits`),
+    event: (name: string) => `What would you wear ${name} for?`,
+    eventHint: "For something special? A wedding…",
+    again: "Look again",
+    buy: "I bought it",
+    buyTitle: "Keep its outfits too?",
+    buyText: (n: number) =>
+      `It moves to your closet. ${n === 1 ? "Its outfit" : `Its ${n} outfits`} can go to your saved looks.`,
+    withLooks: "Keep the outfits",
+    onlyPiece: "Only the piece",
+    notYet: "Not yet",
+    drop: "Not buying it",
+    dropTitle: (name: string) => `Forget about ${name}?`,
+    dropText: "Its photo and outfits are deleted. Your closet stays as it is.",
+    confirmDrop: "Yes, forget it",
+    keep: "Keep it here",
+    failed: {
+      incomplete:
+        "Your closet needs more clothes before this can become an outfit. An outfit takes a dress, or a top and a bottom.",
+      invalid:
+        "The AI tried twice, but its outfits didn't work. Looking again often helps.",
+    },
+  },
   looks: {
     title: "Saved looks",
     link: (n: number) => (n ? `Saved looks (${n})` : "Saved looks"),

@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto"
-import { and, count, desc, eq, ne, notInArray } from "drizzle-orm"
+import { and, count, desc, eq, isNull, ne, notInArray } from "drizzle-orm"
 import { z } from "zod"
 import { activeCleaner } from "./ai/settings.ts"
 import { CATEGORIES, FORMALITIES } from "./categories.ts"
 import { db } from "./db/index.ts"
-import { pieces } from "./db/schema.ts"
+import { pieces, tryouts } from "./db/schema.ts"
 import { deletePhoto, processPhoto, savePhoto } from "./photos.ts"
 
 export const MAX_PIECES = 1000
@@ -14,22 +14,26 @@ export class ClosetFullError extends Error {}
 const owned = (userId: string, id: string) =>
   and(eq(pieces.id, id), eq(pieces.userId, userId))
 
+export const pieceColumns = {
+  id: pieces.id,
+  name: pieces.name,
+  category: pieces.category,
+  details: pieces.details,
+  formality: pieces.formality,
+  available: pieces.available,
+  describeStatus: pieces.describeStatus,
+  cleanStatus: pieces.cleanStatus,
+  cleanId: pieces.cleanId,
+  showClean: pieces.showClean,
+}
+
+/** What someone owns, so nothing they are only thinking of buying. */
 export function listPieces(userId: string) {
   return db()
-    .select({
-      id: pieces.id,
-      name: pieces.name,
-      category: pieces.category,
-      details: pieces.details,
-      formality: pieces.formality,
-      available: pieces.available,
-      describeStatus: pieces.describeStatus,
-      cleanStatus: pieces.cleanStatus,
-      cleanId: pieces.cleanId,
-      showClean: pieces.showClean,
-    })
+    .select(pieceColumns)
     .from(pieces)
-    .where(eq(pieces.userId, userId))
+    .leftJoin(tryouts, eq(tryouts.pieceId, pieces.id))
+    .where(and(eq(pieces.userId, userId), isNull(tryouts.pieceId)))
     .orderBy(desc(pieces.createdAt))
     .all()
     .sort(
@@ -46,7 +50,12 @@ export const findPiece = (userId: string, id: string) =>
     .where(owned(userId, id))
     .get()
 
-export async function addPiece(userId: string, upload: Buffer) {
+/** Saves a photo as a piece of theirs, or as one they may buy. */
+export async function addPiece(
+  userId: string,
+  upload: Buffer,
+  considering = false
+) {
   const total = db()
     .select({ n: count() })
     .from(pieces)
@@ -58,15 +67,18 @@ export async function addPiece(userId: string, upload: Buffer) {
   const id = randomUUID()
   try {
     await savePhoto(id, photo)
-    db()
-      .insert(pieces)
-      .values({
-        id,
-        userId,
-        describeStatus: "pending",
-        cleanStatus: activeCleaner() ? "pending" : "idle",
-      })
-      .run()
+    db().transaction((tx) => {
+      tx.insert(pieces)
+        .values({
+          id,
+          userId,
+          describeStatus: "pending",
+          // Not worth the wait or the cost before it is bought.
+          cleanStatus: activeCleaner() && !considering ? "pending" : "idle",
+        })
+        .run()
+      if (considering) tx.insert(tryouts).values({ pieceId: id }).run()
+    })
   } catch (error) {
     await deletePhoto(id)
     throw error

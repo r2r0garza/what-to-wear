@@ -13,8 +13,8 @@ import {
   type Reading,
 } from "./occasion.ts"
 import { readPhoto } from "./photos.ts"
-import { listPieces } from "./pieces.ts"
-import { SAMPLE_CLOTHES } from "./sample-clothes.ts"
+import { listPieces, type Piece } from "./pieces.ts"
+import { SAMPLE_CLOTHES, type SamplePiece } from "./sample-clothes.ts"
 import type { StyleAnswers } from "./style-questions.ts"
 import {
   countShoes,
@@ -299,15 +299,11 @@ async function understand(
   return planOccasion(event, said, asked, signal)
 }
 
-async function findIdeas(
-  request: Request,
-  occasion: Occasion | null,
-  signal: AbortSignal
-) {
-  const { userId, kind, event } = request
-  const view = ideasView(userId)
-  const wardrobe: WardrobePiece[] = await Promise.all(
-    wearable(userId).map(async (p) => ({
+export const withPhotos = (
+  pieces: (Piece | SamplePiece)[]
+): Promise<WardrobePiece[]> =>
+  Promise.all(
+    pieces.map(async (p) => ({
       ...p,
       // The real photo: a cleaned-up one could have the color wrong.
       photo:
@@ -316,6 +312,31 @@ async function findIdeas(
           : await readPhoto(p.id, "thumb").catch(() => null),
     }))
   )
+
+/** Saved and rejected looks, which show the stylist their taste. */
+export function tasteOf(userId: string) {
+  // Names, since some of these pieces may be in the laundry.
+  const names = new Map(listPieces(userId).map((p) => [p.id, p.name]))
+  const taste = (looks: Idea[]) =>
+    looks.map(({ title, event, pieces }) => ({
+      title,
+      event: event.slice(0, 100),
+      pieces: pieces.flatMap((id) => names.get(id) || []),
+    }))
+  return {
+    liked: taste(savedBy(userId).limit(LIKED).all()),
+    disliked: taste(rejectedBy(userId).limit(DISLIKED).all()),
+  }
+}
+
+async function findIdeas(
+  request: Request,
+  occasion: Occasion | null,
+  signal: AbortSignal
+) {
+  const { userId, kind, event } = request
+  const view = ideasView(userId)
+  const wardrobe = await withPhotos(wearable(userId))
   // A change may lead back to an earlier look, since that is what was asked
   // for. It only has to differ from the look being changed.
   const changing = kind === "change"
@@ -341,19 +362,6 @@ async function findIdeas(
     .all()
   // One may have gone to the laundry since.
   const pins = request.pins.filter((id) => wardrobe.some((p) => p.id === id))
-  // Names, since some of these pieces may be in the laundry. A change follows
-  // what was asked, not what was liked before.
-  const names = new Map(listPieces(userId).map((p) => [p.id, p.name]))
-  const taste = (
-    looks: { title: string; event: string; pieces: string[] }[]
-  ) =>
-    changing
-      ? []
-      : looks.map(({ title, event, pieces }) => ({
-          title,
-          event: event.slice(0, 100),
-          pieces: pieces.flatMap((id) => names.get(id) || []),
-        }))
   const days = changing
     ? seen[0].day
       ? [seen[0].day]
@@ -368,7 +376,7 @@ async function findIdeas(
   const dressed = view.ideas
     .filter((idea) => idea.event === event && !idea.rejectedAt)
     .map((idea) => idea.day?.number)
-  const outfits = await suggestOutfits(
+  const { outfits } = await suggestOutfits(
     userId,
     {
       wardrobe,
@@ -392,8 +400,8 @@ async function findIdeas(
       never: seen
         .filter((idea) => kind !== "new" || idea.rejectedAt)
         .map((idea) => idea.pieces),
-      liked: taste(savedBy(userId).limit(LIKED).all()),
-      disliked: taste(rejectedBy(userId).limit(DISLIKED).all()),
+      // A change follows what was asked, not what was liked before.
+      ...(changing ? { liked: [], disliked: [] } : tasteOf(userId)),
       count,
       change: changing
         ? { ...seen[0], request: request.change, builtAround: pins }

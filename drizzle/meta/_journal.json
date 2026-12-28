@@ -57,6 +57,13 @@
       "when": 1798411860349,
       "tag": "0007_chief_starfox",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798438114527,
+      "tag": "0008_flimsy_zodiak",
+      "breakpoints": true
     }
   ]
 }

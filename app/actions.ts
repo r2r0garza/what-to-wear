@@ -39,6 +39,7 @@ import {
   updatePiece,
 } from "@/lib/pieces"
 import { rateLimiter } from "@/lib/rate-limit"
+import { buy, tryAgain } from "@/lib/tryouts"
 import {
   endSession,
   requireAdmin,
@@ -135,6 +136,31 @@ export async function showClean(id: string, clean: boolean) {
   const user = await requireUser()
   chooseClean(user.id, String(id), clean === true)
   revalidatePath("/")
+}
+
+/** Looks again for outfits with something they may buy. */
+export async function tryOn(id: string, event: string) {
+  const user = await requireUser()
+  tryAgain(
+    user.id,
+    z.string().parse(id),
+    z.string().trim().max(300).parse(event)
+  )
+  after(() => runPending(user.id))
+  revalidatePath("/buying")
+}
+
+export async function bought(id: string, keepLooks: boolean) {
+  const user = await requireUser()
+  buy(user.id, z.string().parse(id), keepLooks === true)
+  after(() => runPending(user.id))
+  revalidatePath("/", "layout")
+}
+
+export async function notBuying(id: string) {
+  const user = await requireUser()
+  await removePiece(user.id, z.string().parse(id))
+  revalidatePath("/", "layout")
 }
 
 /** Asks the stylist. Null when it has started, or the reason it can't. */

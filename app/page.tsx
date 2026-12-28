@@ -5,6 +5,7 @@ import { ideasView } from "@/lib/ideas"
 import { runPending } from "@/lib/pending"
 import { listPieces } from "@/lib/pieces"
 import { requireUser } from "@/lib/session"
+import { listTryouts } from "@/lib/tryouts"
 
 export default async function Page() {
   const user = await requireUser()
@@ -21,6 +22,7 @@ export default async function Page() {
     <Home
       pieces={pieces}
       stylist={stylist}
+      buyingCount={listTryouts(user.id).length}
       isAdmin={user.isAdmin}
       canClean={!!activeCleaner()}
     />

@@ -64,6 +64,34 @@ export const pieces = sqliteTable(
   (t) => [index("pieces_user").on(t.userId)]
 )
 
+/** An outfit with something they may buy. Becomes a saved look if they do. */
+export type TryoutLook = {
+  id: string
+  event: string
+  title: string
+  pieces: string[]
+  why: string
+  twist: string
+  how: string
+  gap: string
+}
+
+/** Pieces someone is thinking of buying. Without a row here, it is theirs. */
+export const tryouts = sqliteTable("tryouts", {
+  pieceId: text()
+    .primaryKey()
+    .references(() => pieces.id, { onDelete: "cascade" }),
+  // What they want it for. Empty for a bit of everything.
+  event: text().notNull().default(""),
+  // "incomplete" means the closet can't make an outfit, even with it.
+  status: text({ enum: ["pending", "done", "incomplete", ...AI_ERRORS] })
+    .notNull()
+    .default("pending"),
+  verdict: text().notNull().default(""),
+  looks: text({ mode: "json" }).$type<TryoutLook[]>().notNull().default([]),
+  startedAt: createdAt(),
+})
+
 /** What someone last asked the stylist, and how far it is. One row each. */
 export const ideaRequests = sqliteTable("idea_requests", {
   userId: text()

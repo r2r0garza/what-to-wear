@@ -23,6 +23,8 @@ export type WardrobePiece = {
 
 export type Outfit = {
   title: string
+  /** What it is for, when they did not name an event. */
+  occasion: string
   pieces: string[]
   /** Which day of a trip it is for. */
   day: number | null
@@ -49,6 +51,8 @@ export type Brief = {
   styleAnswers: StyleAnswers
   dare: Dare
   pins: string[]
+  /** The piece they may buy. The rest of the wardrobe is theirs. */
+  considering?: string
   /** Looks the person saved, and ones they turned down. */
   liked: PastLook[]
   disliked: PastLook[]
@@ -92,36 +96,53 @@ const DARE_TEXT: Record<Dare, string> = {
   bold: "Be daring: unusual color, texture and layering choices. Each look needs a real surprise that still works as an outfit and suits the event. Mixing parts of different suits is welcome.",
 }
 
-const schema = z.object({
+const outfitSchema = z.object({
+  pieces: z
+    .array(z.number().int())
+    .describe("Numbers of the pieces, main garment first"),
+  day: z
+    .number()
+    .int()
+    .nullable()
+    .describe("The number of the trip day it is for. Null when not a trip"),
+  why: z.string().describe("Why it suits this event, at most 30 words"),
+  twist: z
+    .string()
+    .describe(
+      "The pairing they might not have thought of and why it works, at most 30 words"
+    ),
+  how: z
+    .string()
+    .describe(
+      "Practical styling such as tuck, layer, jewelry or hair, at most 30 words"
+    ),
+  gap: z
+    .string()
+    .nullable()
+    .describe("One thing worth borrowing or buying, or null"),
+  title: z.string().describe("A name of 2 to 5 words"),
+})
+const schema = z.object({ outfits: z.array(outfitSchema) })
+
+const purchaseSchema = z.object({
   outfits: z.array(
-    z.object({
-      pieces: z
-        .array(z.number().int())
-        .describe("Numbers of the pieces, main garment first"),
-      day: z
-        .number()
-        .int()
-        .nullable()
-        .describe("The number of the trip day it is for. Null when not a trip"),
-      why: z.string().describe("Why it suits this event, at most 30 words"),
-      twist: z
+    outfitSchema.extend({
+      occasion: z
         .string()
-        .describe(
-          "The pairing they might not have thought of and why it works, at most 30 words"
-        ),
-      how: z
-        .string()
-        .describe(
-          "Practical styling such as tuck, layer, jewelry or hair, at most 30 words"
-        ),
-      gap: z
-        .string()
-        .nullable()
-        .describe("One thing worth borrowing or buying, or null"),
-      title: z.string().describe("A name of 2 to 5 words"),
+        .describe("What it is for in 1 to 5 words, such as Office day"),
     })
   ),
+  verdict: z
+    .string()
+    .describe(
+      "What this piece would add to the wardrobe and what speaks against it, at most 45 words"
+    ),
 })
+
+type Answer = {
+  outfits: (z.infer<typeof outfitSchema> & { occasion?: string })[]
+  verdict?: string
+}
 
 type Kind = Pick<WardrobePiece, "category">
 
@@ -206,14 +227,17 @@ const pastLooks = (heading: string, looks: PastLook[]) =>
         .join("\n")}\n`
     : ""
 
-/** Outfit ideas that passed every check. Empty when nothing new is possible. */
+/**
+ * Outfit ideas that passed every check. Empty when nothing new is possible.
+ * The verdict is about the piece they are thinking of buying, if there is one.
+ */
 export async function suggestOutfits(
   userId: string,
   brief: Brief,
   signal: AbortSignal
-): Promise<Outfit[]> {
+): Promise<{ outfits: Outfit[]; verdict: string }> {
   const { wardrobe, pins, seen, never, count, change } = brief
-  const { days, daysToFill, daysLeft } = brief
+  const { days, daysToFill, daysLeft, considering } = brief
   const isTrip = !change && days[0]?.number != null
   const number = (id: string) => wardrobe.findIndex((p) => p.id === id) + 1
   const numbers = (ids: string[]) => ids.map(number).filter(Boolean).join(" + ")
@@ -246,9 +270,20 @@ export async function suggestOutfits(
 When the event is something that happens once, such as a wedding, a party, a dinner or a meeting, it takes up one day of the trip only: the day they name, or else the most likely one, such as a Saturday. Its dress code is for that day alone, and "why" says that this look is for the event and, if you had to guess the day, that you did. Every other day is an ordinary day of the trip: dress for exploring, relaxing or traveling in that place, and do not call it a look for the event. When the whole trip is the event, such as a beach holiday or a conference, it counts for every day.
 Pack light: pieces may come back on other days, but not the same whole outfit.`
       : ""
+  }${
+    considering
+      ? `
+Piece ${number(considering)} is not theirs yet. They are in a shop, thinking of buying it, and want to know what it would do for the wardrobe they have. Every outfit combines it with pieces they own.${
+          brief.event
+            ? ""
+            : " Spread the outfits over different occasions that fit their wardrobe, such as work, weekends, evenings out and special events, and over the seasons the piece suits."
+        }
+Only return outfits that are really good. A few, or none, is a useful answer, so never pad the list.
+In "verdict", be honest and never try to sell it. Say whether it adds something new, name any piece they own that does nearly the same job, and say what limits it. You cannot judge its fit, quality or price, so do not mention them.`
+      : ""
   }
 
-EVENT: ${brief.event}
+EVENT: ${brief.event || "none in particular"}
 WEATHER OR SETTING: ${brief.weather || "not given"}
 ${days.length ? `FORECAST:\n${days.map((day) => `- ${forecastFor(day)}`).join("\n")}\n` : ""}${aboutPerson(brief.styleAnswers)}KEEP IN MIND ALWAYS: ${brief.styleNotes || "nothing given"}
 HOW ADVENTUROUS: ${DARE_TEXT[brief.dare]}
@@ -265,9 +300,9 @@ ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest somethin
       : ""
   }`
 
-  type Answer = z.infer<typeof schema>["outfits"]
+  type Looks = Answer["outfits"]
   const problemOf = (
-    outfit: Answer[number]
+    outfit: Looks[number]
   ): OutfitProblem | "invalid" | null => {
     const pieces = outfit.pieces.map(pick)
     if (!pieces.every(Boolean) || new Set(pieces).size < pieces.length)
@@ -284,13 +319,14 @@ ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest somethin
       : "invalid"
   }
 
-  const idsOf = (outfit: Answer[number]) => outfit.pieces.map((n) => pick(n).id)
-  const isIn = (looks: string[][]) => (outfit: Answer[number]) =>
+  const idsOf = (outfit: Looks[number]) => outfit.pieces.map((n) => pick(n).id)
+  const isIn = (looks: string[][]) => (outfit: Looks[number]) =>
     looks.some((look) => same(look, idsOf(outfit)))
-  const countNew = (outfits: Answer) =>
+  const countNew = (outfits: Looks) =>
     outfits.filter((outfit) => !isIn(seen)(outfit)).length
 
-  let good: Answer = []
+  let good: Looks = []
+  let verdict = ""
   let problem = null as ReturnType<typeof problemOf>
   try {
     await ask({
@@ -298,9 +334,10 @@ ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest somethin
       task: "outfit",
       system: SYSTEM,
       content: [...sheets.map((jpeg) => ({ jpeg })), { text: request }],
-      schema,
+      schema: (considering ? purchaseSchema : schema) as z.ZodType<Answer>,
       signal,
-      isValid: ({ outfits }) => {
+      isValid: ({ outfits, ...rest }) => {
+        verdict = cut(rest.verdict ?? "", 500)
         if (outfits.length > count) return `there were more than ${count}.`
         if (isTrip && !validDays(outfits.map((o) => o.day)))
           return "the days of the trip were not the ones asked for."
@@ -314,7 +351,11 @@ ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest somethin
           ? "every outfit was one of those already suggested. Swap at least one piece in each, or return none if nothing else works."
           : true
       },
-      fake: () => ({ outfits: pretend(brief, number) }),
+      fake: () => ({
+        outfits: pretend(brief, number),
+        verdict:
+          "Made up by the pretend AI, so don't buy anything because of it.",
+      }),
     })
   } catch (error) {
     if (!(error instanceof AiError) || error.code !== "invalid") throw error
@@ -331,6 +372,7 @@ ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest somethin
       .filter((outfit, i, all) => all.findIndex(isIn([idsOf(outfit)])) === i)
       .map((outfit) => ({
         title: cut(outfit.title, 80),
+        occasion: cut(outfit.occasion ?? "", 60),
         pieces: idsOf(outfit),
         day: isTrip ? outfit.day : null,
         why: cut(outfit.why, 400),
@@ -339,7 +381,7 @@ ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest somethin
         gap: cut(outfit.gap ?? "", 200),
       }))
   const found = without(seen)
-  return found.length ? found : without(never)
+  return { outfits: found.length ? found : without(never), verdict }
 }
 
 /** Pairs clothes up in order, without any taste. For the pretend AI. */
@@ -370,6 +412,7 @@ function pretend(
       twist: "Nothing here was chosen for style.",
       how: change ? `You asked for: ${change.request}` : "Wear it as it is.",
       gap: i === 0 ? "a real stylist" : null,
+      occasion: "Pretend party",
       title: change
         ? "Pretend changed look"
         : `Pretend look ${seen.length + i + 1}`,
