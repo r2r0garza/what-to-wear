@@ -19,11 +19,20 @@ import { Label } from "@/components/ui/label"
 import type { Idea } from "@/lib/ideas"
 import { today } from "@/lib/dates"
 import { strings } from "@/lib/strings"
+import { useRefreshWhile } from "../use-refresh-while"
 import { LookCard, useCardAction } from "./look-card"
 
 const t = strings.looks
 
-function SavedLook({ look, all }: { look: Idea; all: AnyPiece[] }) {
+function SavedLook({
+  look,
+  all,
+  canDress,
+}: {
+  look: Idea
+  all: AnyPiece[]
+  canDress: boolean
+}) {
   const { pending, problem, run } = useCardAction()
   const dateId = `worn-${look.id}`
   return (
@@ -32,6 +41,7 @@ function SavedLook({ look, all }: { look: Idea; all: AnyPiece[] }) {
       all={all}
       heading="h2"
       showEvent
+      canDress={canDress}
       photosClassName="bg-background"
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -97,9 +107,20 @@ function SavedLook({ look, all }: { look: Idea; all: AnyPiece[] }) {
   )
 }
 
-export function SavedLooks({ looks, all }: { looks: Idea[]; all: AnyPiece[] }) {
+export function SavedLooks({
+  looks,
+  all,
+  canDress,
+}: {
+  looks: Idea[]
+  all: AnyPiece[]
+  canDress: boolean
+}) {
+  useRefreshWhile(looks.some((look) => look.mannequinStatus === "pending"))
   return looks.length ? (
-    looks.map((look) => <SavedLook key={look.id} look={look} all={all} />)
+    looks.map((look) => (
+      <SavedLook key={look.id} look={look} all={all} canDress={canDress} />
+    ))
   ) : (
     <p>{t.empty}</p>
   )

@@ -217,14 +217,14 @@ export const codex: Provider = {
     image: null,
   }),
 
-  async clean(_connection, { model, prompt, jpeg }) {
+  async clean(_connection, { model, prompt, jpegs }) {
     const response = await send("/images/edits", {
       method: "POST",
       signal: AbortSignal.timeout(300_000),
       body: JSON.stringify({
-        images: [
-          { image_url: `data:image/jpeg;base64,${jpeg.toString("base64")}` },
-        ],
+        images: jpegs.map((jpeg) => ({
+          image_url: `data:image/jpeg;base64,${jpeg.toString("base64")}`,
+        })),
         prompt,
         background: "transparent",
         model,

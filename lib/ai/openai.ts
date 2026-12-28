@@ -90,13 +90,17 @@ function openAiProvider(native: boolean): Provider {
 export const openai: Provider = {
   ...openAiProvider(true),
 
-  async clean({ apiKey }, { model, prompt, jpeg }) {
+  async clean({ apiKey }, { model, prompt, jpegs }) {
     // One try only: a second one after a slow answer could be paid for twice.
     const client = new OpenAI({ apiKey, timeout: 300_000, maxRetries: 0 })
     const { data, usage } = await client.images.edit({
       model,
       prompt,
-      image: await toFile(jpeg, "photo.jpg", { type: "image/jpeg" }),
+      image: await Promise.all(
+        jpegs.map((jpeg, i) =>
+          toFile(jpeg, `photo-${i + 1}.jpg`, { type: "image/jpeg" })
+        )
+      ),
       background: "transparent",
       output_format: "png",
       quality: "medium",

@@ -232,6 +232,8 @@ function Candidate({
                   savedAt: null,
                   rejectedAt: null,
                   wornOn: null,
+                  mannequinId: null,
+                  mannequinStatus: "idle",
                 }}
                 all={[piece, ...closet]}
                 showEvent

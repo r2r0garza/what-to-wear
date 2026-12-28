@@ -14,6 +14,7 @@ export function IdeaCard({
   all,
   showEvent,
   canKeep,
+  canDress,
   busy,
   news,
   changing,
@@ -24,6 +25,7 @@ export function IdeaCard({
   showEvent: boolean
   /** Not for looks made of sample clothes, which go away. */
   canKeep: boolean
+  canDress: boolean
   busy: boolean
   /** How a change to this look is going, or why it did not work. */
   news: React.ReactNode
@@ -73,6 +75,7 @@ export function IdeaCard({
       look={idea}
       all={all}
       showEvent={showEvent}
+      canDress={canKeep && canDress}
       photosClassName="bg-wall"
     >
       {canKeep && (

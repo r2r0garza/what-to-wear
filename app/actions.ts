@@ -26,6 +26,7 @@ import {
   wornDate,
   type IdeaRefusal,
 } from "@/lib/ideas"
+import { requestMannequin, sweepMannequins } from "@/lib/mannequin"
 import { runPending } from "@/lib/pending"
 import { styleAnswers } from "@/lib/style-questions"
 import { hashPassword, verifyPassword } from "@/lib/password"
@@ -107,6 +108,7 @@ export async function savePiece(id: string, edit: unknown) {
 export async function deletePiece(id: string) {
   const user = await requireUser()
   await removePiece(user.id, String(id))
+  await sweepMannequins(user.id)
   revalidatePath("/")
 }
 
@@ -180,6 +182,14 @@ export async function stopAsking() {
   const user = await requireUser()
   stopIdeas(user.id)
   revalidatePath("/")
+}
+
+/** Has a picture made of a look on a mannequin. */
+export async function dress(id: string) {
+  const user = await requireUser()
+  requestMannequin(user.id, z.string().parse(id))
+  after(() => runPending(user.id))
+  revalidatePath("/", "layout")
 }
 
 export async function keepLook(id: string) {

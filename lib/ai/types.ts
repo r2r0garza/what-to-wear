@@ -53,7 +53,7 @@ export type AiReply = {
   tokens: { input: number; output: number }
 }
 
-export type CleanRequest = { model: string; prompt: string; jpeg: Buffer }
+export type CleanRequest = { model: string; prompt: string; jpegs: Buffer[] }
 
 export type CleanReply = {
   /** The edited picture, not yet checked. */
@@ -72,6 +72,6 @@ export type ModelList = {
 export type Provider = {
   ask(connection: Connection, request: AiRequest): Promise<AiReply>
   models(connection: Connection): Promise<ModelList>
-  /** Edits a photo, for the providers that can. */
+  /** Makes one picture out of photos, for the providers that can. */
   clean?(connection: Connection, request: CleanRequest): Promise<CleanReply>
 }

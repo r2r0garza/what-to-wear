@@ -183,6 +183,16 @@ export const strings = {
   },
 
   stylist: {
+    mannequin: {
+      make: "See it on a mannequin",
+      again: "Dress it again",
+      working:
+        "Dressing the mannequin. This takes a minute or two, and you can keep using the app.",
+      view: "How to show this look",
+      dressed: "Mannequin",
+      flat: "Clothes",
+      alt: (names: string) => `A mannequin wearing ${names}`,
+    },
     title: "Where are you going?",
     event: "Describe the event",
     eventHint:

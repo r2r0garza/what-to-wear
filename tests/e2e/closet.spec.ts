@@ -962,3 +962,60 @@ test("tries something on before buying it", async ({ page }) => {
   await go(page, "Saved looks (1)")
   await expect(page.getByRole("article")).toContainText("Pretend blue shirt")
 })
+
+test("shows a look on a mannequin", async ({ page, browser }) => {
+  const user = `mannequin-${test.info().project.name}`
+  createAccount(user, "--admin")
+  await signIn(page, user)
+  await go(page, "Settings")
+  await page.getByLabel("AI provider").selectOption("fake")
+  await page.getByLabel("Clean up new photos").selectOption("fake")
+  await page.getByRole("button", { name: "Save and check" }).click()
+  await expect(page.getByText("Saved and connected")).toBeVisible()
+  await page.getByRole("link", { name: "Back to the closet" }).click()
+
+  await page
+    .getByLabel("Add photos of clothes")
+    .setInputFiles(photo("sideways.jpg"))
+  const rail = page.getByRole("group", { name: "Clothes in the closet" })
+  await rail.getByRole("button", { name: "Pretend blue shirt" }).click()
+  await page.getByLabel("Name").fill("Red dress")
+  await page.getByLabel("Type").selectOption("Dresses")
+  await page.getByRole("button", { name: "Save changes" }).click()
+  await expect(rail.getByRole("button", { name: "Red dress" })).toBeVisible()
+
+  await page.getByLabel("Describe the event").fill("Dinner with Ana")
+  await page.getByRole("button", { name: "Give me outfit ideas" }).click()
+  const look = page
+    .getByRole("region", { name: "Try one of these" })
+    .getByRole("article")
+  await expect(look).toHaveCount(1)
+  await page.waitForTimeout(700) // the smooth scroll to the ideas
+  await shot(page, "mannequin-button")
+  await look.getByRole("button", { name: "See it on a mannequin" }).click()
+  const picture = page.getByRole("img", {
+    name: "A mannequin wearing Red dress",
+  })
+  await expect(picture).toBeVisible({ timeout: 15_000 })
+  await expect
+    .poll(() => picture.evaluate((i) => (i as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0)
+  await shot(page, "mannequin")
+
+  // Only for whoever owns the look.
+  const src = await picture.getAttribute("src")
+  const stranger = await browser.newContext()
+  expect(
+    (await stranger.request.get(new URL(src!, page.url()).href)).status()
+  ).toBe(404)
+  await stranger.close()
+
+  await look.getByRole("button", { name: "Clothes", exact: true }).click()
+  await expect(picture).toBeHidden()
+  await look.getByRole("button", { name: "Save look" }).click()
+  await go(page, "Saved looks (1)")
+  await expect(picture).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: "Dress it again" })
+  ).toBeVisible()
+})

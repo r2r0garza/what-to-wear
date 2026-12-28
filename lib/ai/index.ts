@@ -31,7 +31,7 @@ const fake: Provider = {
   }),
   models: async () => ({ chat: ["pretend"], image: ["pretend"] }),
   // Cuts an oval out of the photo, so it is plain to see that it worked.
-  async clean(_connection, { jpeg }) {
+  async clean(_connection, { jpegs: [jpeg] }) {
     const { width, height } = await sharp(jpeg).metadata()
     const oval = `<svg width="${width}" height="${height}"><ellipse cx="50%" cy="50%" rx="48%" ry="48%"/></svg>`
     const image = await sharp(jpeg)
@@ -148,15 +148,20 @@ async function counted<T extends { tokens: { input: number; output: number } }>(
   return reply
 }
 
-/** Has a photo edited, and returns the picture as it came. Never retries. */
-export async function editPhoto(userId: string, jpeg: Buffer, prompt: string) {
+/** Has a picture made out of photos, returned as it came. Never retries. */
+export async function editPhoto(
+  userId: string,
+  jpegs: Buffer[],
+  prompt: string,
+  task: "clean" | "dress" = "clean"
+) {
   const cleaner = activeCleaner()
   if (!cleaner) throw new AiError("setup")
   const { id, provider, dailyLimit, imageModel, ...connection } =
     connect(cleaner)
   const { image } = await counted(
-    { userId, task: "clean", provider: id, model: imageModel, dailyLimit },
-    () => provider.clean!(connection, { model: imageModel, prompt, jpeg })
+    { userId, task, provider: id, model: imageModel, dailyLimit },
+    () => provider.clean!(connection, { model: imageModel, prompt, jpegs })
   )
   return image
 }

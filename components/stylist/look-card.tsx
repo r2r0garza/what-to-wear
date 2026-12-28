@@ -1,9 +1,12 @@
 import { useState, useTransition } from "react"
+import { dress } from "@/app/actions"
 import {
   PieceArt,
   pieceName,
   type AnyPiece,
 } from "@/components/closet/piece-art"
+import { Button } from "@/components/ui/button"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { Idea } from "@/lib/ideas"
 import { strings } from "@/lib/strings"
 import { cn } from "@/lib/utils"
@@ -32,6 +35,7 @@ export function LookCard({
   all,
   heading: Heading = "h3",
   showEvent = false,
+  canDress = false,
   photosClassName,
   children,
 }: {
@@ -41,6 +45,8 @@ export function LookCard({
   /** One level below the heading the cards are under. */
   heading?: "h2" | "h3"
   showEvent?: boolean
+  /** Offers a picture of the look on a mannequin. */
+  canDress?: boolean
   photosClassName: string
   children?: React.ReactNode
 }) {
@@ -48,6 +54,13 @@ export function LookCard({
   const gone = look.pieces.length - pieces.length
   // With more pieces the main garment is shown twice as large.
   const many = pieces.length > 3
+  const { pending, problem, run } = useCardAction()
+  const [flat, setFlat] = useState(false)
+  const { mannequinStatus: status } = look
+  const dressing = pending || status === "pending"
+  // With a piece gone, the picture would show what they no longer have.
+  const mannequin = !gone && look.mannequinId
+  const dressed = mannequin && !flat
   return (
     <article
       id={id}
@@ -56,14 +69,23 @@ export function LookCard({
       <div
         className={cn(
           "grid content-center gap-3 p-4.5",
-          photosClassName,
+          // White clothes would vanish on a white card.
+          dressed ? "bg-wall" : photosClassName,
           many ? "grid-cols-3" : "grid-cols-2"
         )}
       >
         {!pieces.length && (
           <p className="col-span-full">{strings.looks.allGone}</p>
         )}
-        {pieces.map((piece, i) => {
+        {dressed && (
+          // A plain img: Next's image optimizer would keep copies outside the login.
+          <img
+            src={`/api/mannequins/${mannequin}`}
+            alt={t.mannequin.alt(pieces.map(pieceName).join(", "))}
+            className="col-span-full h-[460px] w-full object-contain md:h-[540px]"
+          />
+        )}
+        {(dressed ? [] : pieces).map((piece, i) => {
           const main = many && i === 0
           return (
             <figure
@@ -90,6 +112,48 @@ export function LookCard({
             </figure>
           )
         })}
+        {!gone && (mannequin || canDress) && (
+          <div className="col-span-full flex flex-wrap items-center justify-center gap-2">
+            {mannequin && (
+              <ToggleGroup
+                aria-label={t.mannequin.view}
+                value={[flat ? "flat" : "dressed"]}
+                onValueChange={([value]) => value && setFlat(value === "flat")}
+              >
+                <ToggleGroupItem value="dressed" variant="outline">
+                  {t.mannequin.dressed}
+                </ToggleGroupItem>
+                <ToggleGroupItem value="flat" variant="outline">
+                  {t.mannequin.flat}
+                </ToggleGroupItem>
+              </ToggleGroup>
+            )}
+            {canDress && (
+              <Button
+                variant={mannequin ? "link" : "outline"}
+                aria-label={`${mannequin ? t.mannequin.again : t.mannequin.make}: ${look.title}`}
+                disabled={dressing}
+                onClick={() =>
+                  run(async () => {
+                    await dress(look.id)
+                    setFlat(false)
+                  })
+                }
+              >
+                {mannequin ? t.mannequin.again : t.mannequin.make}
+              </Button>
+            )}
+            <p
+              role="status"
+              className="basis-full text-center text-[15px] empty:hidden"
+            >
+              {dressing
+                ? t.mannequin.working
+                : problem ||
+                  (canDress && status !== "idle" && strings.aiErrors[status])}
+            </p>
+          </div>
+        )}
       </div>
       <div className="grid content-start gap-3 p-5.5">
         {showEvent && (

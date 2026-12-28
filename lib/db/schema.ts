@@ -165,6 +165,12 @@ export const ideas = sqliteTable(
     rejectedAt: integer({ mode: "timestamp_ms" }),
     // A plain day such as 2026-12-31, so time zones can't shift it.
     wornOn: text(),
+    // Names the files of its picture on a mannequin, if there is one.
+    mannequinId: text(),
+    // Waiting for that picture, or why the last try failed.
+    mannequinStatus: text({ enum: ["idle", "pending", ...AI_ERRORS] })
+      .notNull()
+      .default("idle"),
     createdAt: createdAt(),
   },
   (t) => [index("ideas_user").on(t.userId, t.createdAt)]
@@ -193,7 +199,9 @@ export const aiCalls = sqliteTable(
   {
     id: integer().primaryKey(),
     userId: text().references(() => users.id, { onDelete: "set null" }),
-    task: text({ enum: ["describe", "read", "outfit", "clean"] }).notNull(),
+    task: text({
+      enum: ["describe", "read", "outfit", "clean", "dress"],
+    }).notNull(),
     provider: text({ enum: PROVIDERS }).notNull(),
     model: text().notNull(),
     inputTokens: integer().notNull().default(0),

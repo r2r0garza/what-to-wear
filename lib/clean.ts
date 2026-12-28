@@ -37,7 +37,7 @@ async function cleanOne(userId: string, id: string) {
   try {
     const edited = await editPhoto(
       userId,
-      await readPhoto(id, "display"),
+      [await readPhoto(id, "display")],
       PROMPT
     )
     const cutOut = await processCutOut(edited).catch((cause) => {

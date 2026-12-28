@@ -48,6 +48,7 @@ export function Home({
 
   useRefreshWhile(
     request?.status === "pending" ||
+      stylist.ideas.some((idea) => idea.mannequinStatus === "pending") ||
       pieces.some((p) => [p.describeStatus, p.cleanStatus].includes("pending"))
   )
 
@@ -73,6 +74,7 @@ export function Home({
         view={stylist}
         all={all}
         pinned={pinned}
+        canClean={canClean}
         weather={weather}
         onWeather={setWeather}
         onClearPins={() => setPins([])}

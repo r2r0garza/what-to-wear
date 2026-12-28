@@ -14,6 +14,7 @@ export default async function Page() {
   // Picks up anything a restart interrupted. Does nothing if already running.
   if (
     stylist.request?.status === "pending" ||
+    stylist.ideas.some((idea) => idea.mannequinStatus === "pending") ||
     pieces.some((p) => [p.describeStatus, p.cleanStatus].includes("pending"))
   ) {
     after(() => runPending(user.id))

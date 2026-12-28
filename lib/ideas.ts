@@ -94,6 +94,8 @@ const look = {
   savedAt: ideas.savedAt,
   rejectedAt: ideas.rejectedAt,
   wornOn: ideas.wornOn,
+  mannequinId: ideas.mannequinId,
+  mannequinStatus: ideas.mannequinStatus,
 }
 
 const savedBy = (userId: string) =>
