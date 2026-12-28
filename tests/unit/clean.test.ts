@@ -93,6 +93,8 @@ it("keeps the real photo next to a trimmed cut-out", async () => {
   const form = sent[0].body as FormData
   expect(form.get("model")).toBe("gpt-image-2.6-flare")
   expect(form.get("background")).toBe("transparent")
+  // One boot of a pair once went missing.
+  expect(form.get("prompt")).toContain("the picture must show both")
   const upload = Buffer.from(await (form.get("image") as File).arrayBuffer())
   expect(upload.equals(real)).toBe(true)
 
