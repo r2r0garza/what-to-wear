@@ -30,6 +30,7 @@ const TEMPERATURES: QuestionId[] = [
   "sweater",
   "jacket",
   "layers",
+  "light",
   "hot",
   "legs",
   "shorts",

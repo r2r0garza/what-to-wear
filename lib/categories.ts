@@ -13,6 +13,12 @@ export const CATEGORIES = [
 export const FORMALITIES = ["casual", "smart", "dressy"] as const
 
 export type Category = (typeof CATEGORIES)[number]
+
+/** How warm a jacket or a knit is. Other pieces have none. */
+export const WARMTHS = ["light", "medium", "warm"] as const
+export type Warmth = (typeof WARMTHS)[number]
+export const hasWarmth = (category: Category) =>
+  category === "Knitwear" || category === "Jackets"
 /** How far from the usual the outfit ideas may go. */
 export const DARES = ["easy", "fresh", "bold"] as const
 export type Dare = (typeof DARES)[number]

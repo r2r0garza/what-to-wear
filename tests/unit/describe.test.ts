@@ -20,6 +20,7 @@ const item = (n: number, name = `Thing ${n}`) => ({
   category: "Tops",
   details: "blue cotton",
   formality: "casual",
+  warmth: null,
 })
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -187,6 +188,7 @@ describe("describing photos", () => {
           category: "Bags",
           details: "",
           formality: null,
+          warmth: null,
           available: true,
         })
         return claude([item(1)])
@@ -194,6 +196,25 @@ describe("describing photos", () => {
     ]
     await app.describePending("ana")
     expect(app.listPieces("ana")[0].name).toBe("My own name")
+  })
+
+  it("keeps the warmth of jackets and knitwear only", async () => {
+    app.saveSettings(settings)
+    await app.addPiece("ana", photo)
+    await app.addPiece("ana", photo)
+    const warm = { warmth: "warm" }
+    answers = [
+      () =>
+        claude([
+          { ...item(1), ...warm, category: "Jackets" },
+          { ...item(2), ...warm },
+        ]),
+    ]
+    await app.describePending("ana")
+    expect(app.listPieces("ana").map((p) => [p.category, p.warmth])).toEqual([
+      ["Tops", null],
+      ["Jackets", "warm"],
+    ])
   })
 
   it("stops at the daily limit", async () => {

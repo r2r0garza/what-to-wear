@@ -42,7 +42,14 @@ let app: Awaited<ReturnType<typeof load>>
 
 async function own(name: string, category: Category, available = true) {
   const id = await app.addPiece("ana", photo)
-  const edit = { name, category, details: "", formality: null, available }
+  const edit = {
+    name,
+    category,
+    details: "",
+    formality: null,
+    warmth: null,
+    available,
+  }
   app.updatePiece("ana", id, edit)
   return id
 }

@@ -6,7 +6,15 @@ import {
 } from "../../lib/style-questions"
 
 it("asks what fits the clothes someone wears", () => {
-  const everyone = ["clothes", "sweater", "jacket", "layers", "hot", "taste"]
+  const everyone = [
+    "clothes",
+    "sweater",
+    "jacket",
+    "layers",
+    "light",
+    "hot",
+    "taste",
+  ]
   const womens = ["heels", "dresses", "skirts", "legs"]
   const mens = ["shirts", "blazer", "shorts"]
   expect(questionsFor({})).toEqual(everyone)

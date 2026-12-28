@@ -6,6 +6,7 @@ import {
   FORMALITIES,
   OUTFIT_PROBLEMS,
   RATINGS,
+  WARMTHS,
 } from "../categories.ts"
 import type { Asked, Day, Occasion, Reading } from "../occasion.ts"
 import type { StyleAnswers } from "../style-questions.ts"
@@ -48,6 +49,8 @@ export const pieces = sqliteTable(
     category: text({ enum: CATEGORIES }).notNull().default("Other"),
     details: text().notNull().default(""),
     formality: text({ enum: FORMALITIES }),
+    // Only for jackets and knitwear. Null until it is known.
+    warmth: text({ enum: WARMTHS }),
     available: integer({ mode: "boolean" }).notNull().default(true),
     // Waiting for the AI, settled, or the reason the AI could not describe it.
     describeStatus: text({ enum: ["pending", "done", ...AI_ERRORS] })

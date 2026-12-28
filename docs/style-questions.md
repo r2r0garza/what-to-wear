@@ -21,8 +21,8 @@ Built this way, to confirm by using it:
 - **When:** offered once, before the first outfit ideas. Skipping it hides the
   offer. After that it is a link next to "Always keep in mind", and in the menu.
 - **How:** one question per screen, answered by tapping, with **Skip** always
-  visible. Ten questions for women's clothes, nine
-  for men's, or thirteen for "Both" or "Other".
+  visible. Eleven questions for women's clothes, ten
+  for men's, or fourteen for "Both" or "Other".
 - **Where the answers go:** saved on their own and shown as a short summary next
   to "Always keep in mind". If they were written into that box, changing an
   answer later could overwrite her own notes. The AI gets both.
@@ -48,7 +48,10 @@ Answers: 25 °C · 22 °C · 19 °C · 16 °C · 13 °C · 10 °C · Only colder
 1. **Below what temperature do you put on a sweater?**
 2. **Below what temperature do you put on a jacket?**
 3. **Below what temperature do you wear both, a sweater and a jacket?**
-4. **Above what temperature is it too hot for long sleeves?**
+4. **Below what temperature is a light jacket, on its own, not enough?**
+   Same answers, but the last one is "It always is enough". Each jacket and knit
+   in the closet is light, medium or warm.
+5. **Above what temperature is it too hot for long sleeves?**
    Answers: 22 °C · 25 °C · 28 °C · 31 °C · It never is
 
 The forecast already gives the AI the "feels like" temperature for morning,
@@ -57,28 +60,28 @@ evening.
 
 ### Taste
 
-5. **How do you like to dress?** Up to three.
+6. **How do you like to dress?** Up to three.
    Relaxed · Classic · Elegant · Sporty · Romantic · Edgy · Minimal · Colorful
 
 ## 3. Women's clothes
 
-6. **How do you feel about heels?**
+7. **How do you feel about heels?**
    Love them · Low or block heels only · Only for special events · Never
-7. **How often would you wear a dress?**
+8. **How often would you wear a dress?**
    Any day · Mostly for events · Hardly ever · Never
-8. **How often would you wear a skirt?**
+9. **How often would you wear a skirt?**
    Same answers as the dress.
-9. **Below what temperature do you want your legs covered?**
+10. **Below what temperature do you want your legs covered?**
    Same answers as the sweater, plus "Always". Covered doesn't mean trousers: the
    stylist is told that a long dress or skirt, or tights, count too.
 
 ## 4. Men's clothes
 
-6. **How do you like to wear a button-up shirt?**
+7. **How do you like to wear a button-up shirt?**
    Tucked in · Untucked · Depends on the event · I don't wear them
-7. **When would you wear a blazer or a suit?**
+8. **When would you wear a blazer or a suit?**
    Any chance I get · Work and events · Only if I have to · Never
-8. **Above what temperature do you wear shorts?**
+9. **Above what temperature do you wear shorts?**
    22 °C · 25 °C · 28 °C · 31 °C · Only at the beach or at home · Never
 
 ## Left out on purpose

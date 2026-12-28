@@ -66,6 +66,7 @@ async function add(name: string, category: Category, available = true) {
     category,
     details: "",
     formality: null,
+    warmth: null,
     available,
   })
   return id
@@ -290,6 +291,23 @@ describe("with a small closet", () => {
     })
   })
 
+  it("tells the stylist how warm a jacket is", async () => {
+    const id = await add("Bomber", "Jackets")
+    app.updatePiece("ana", id, {
+      name: "Bomber",
+      category: "Jackets",
+      details: "thin",
+      formality: "casual",
+      warmth: "light",
+      available: true,
+    })
+    app.requestIdeas("ana", party)
+    answers = [() => reply(outfit([DRESS, 5]))]
+    await app.runIdeas("ana")
+    expect(sent[0].text).toContain("| Bomber | thin | casual | light\n")
+    expect(sent[0].text).toMatch(/\| Jeans \|  \| \n/)
+  })
+
   it("asks again after repeats, and shows them when there is nothing else", async () => {
     const ask = async (...replies: ReturnType<typeof outfit>[]) => {
       sent = []
@@ -351,6 +369,7 @@ describe("with a small closet", () => {
       category: "Tops",
       details: "",
       formality: null,
+      warmth: null,
       available: false,
     })
     // Without the top, the others move up one.
@@ -512,6 +531,7 @@ describe("with a small closet", () => {
       category: "Dresses",
       details: "",
       formality: null,
+      warmth: null,
       available: false,
     })
     app.requestIdeas("ana", { ...party, event: "Dinner" })

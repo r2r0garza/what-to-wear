@@ -7,6 +7,7 @@ import {
   type Dare,
   type OutfitProblem,
   type Rating,
+  type Warmth,
 } from "./categories.ts"
 import { contactSheets } from "./contact-sheet.ts"
 import type { Day } from "./occasion.ts"
@@ -24,6 +25,8 @@ export type WardrobePiece = {
   category: Category
   details: string
   formality: string | null
+  /** Samples have none. */
+  warmth?: Warmth | null
   photo: Buffer | null
 }
 
@@ -84,6 +87,8 @@ Rules:
 - Pieces with matching names, such as "Gray suit jacket" and "Gray suit pants", are parts of one suit. For a formal event, wear the parts together. When it is more relaxed, a part may go with other clothes instead.
 - Mixing parts of two different suits is an exception, for when their colors or fabrics clearly contrast, so it looks deliberate and not like a near match. Say in "twist" why it works. For a formal event keep the matching suit, unless the person asks for a mix or wants daring looks.
 - Some pieces are a whole suit or set in one, as their name, details or picture shows. Those already cover the legs: never add other trousers, a skirt or a dress to them. Add a top underneath.
+- Each layer has its own job: a base (a T-shirt, shirt, polo or blouse), a middle one (a sweater or sweatshirt) and an outer one (a jacket or coat). When it is really cold, a hoodie, cardigan or zip-up that opens may go between the middle and the outer one. Never two pieces for the same job, such as two sweaters or two jackets. A blazer, suit jacket or vest counts as a middle layer when a coat goes over it. Each layer has to fit over the one below: no T-shirt over a sweater, and nothing bulky under something slim.
+- Wear only as many layers as the weather asks for, and go by the warmth in the wardrobe list: light, medium or warm. Without one, judge by the details and the picture. Light pieces are for mild or cool weather, and warm ones for real cold, not for a mild day. When it feels colder than the person said a light jacket is enough for, a light one only works over a sweater or sweatshirt, or else choose a warmer one. In real cold, such as below 5 °C, the outer layer is a warm one. If the wardrobe lacks the warmth that is needed, use the closest and say so in "gap".
 - "Usually" means the average of past years, not a forecast: allow for a colder, warmer or wetter day, for example with a layer.
 - When there is neither for a day, go by what is usual in that place at that time of year, and do not present it as a forecast.
 - "About the person" has their own answers to some questions, some in their own words. Compare its temperatures with what it feels like at the time of day of the event, or at the coldest time they are out. Once it is colder than they said for a sweater, a jacket or both, the outfit includes those layers, whatever others would wear. If the wardrobe has none, say so in "gap". A suit jacket or a suit vest does not count as the sweater or the warm jacket: add a coat or jacket that goes over it and suits the event, or say in "gap" that one is missing.
@@ -319,10 +324,12 @@ WEATHER OR SETTING: ${brief.weather || "not given"}
 ${days.length ? `FORECAST:\n${days.map((day) => `- ${forecastFor(day)}`).join("\n")}\n` : ""}${aboutPerson(brief.styleAnswers)}KEEP IN MIND ALWAYS: ${brief.styleNotes || "nothing given"}
 HOW ADVENTUROUS: ${DARE_TEXT[brief.dare]}
 ${pins.length ? `MUST INCLUDE in every outfit: ${pins.map(number).join(", ")}\n` : ""}
-WARDROBE (number | type | name | details | formality):
+WARDROBE (number | type | name | details | formality | warmth, for jackets and knitwear):
 ${wardrobe
   .map((p, i) =>
-    [i + 1, p.category, p.name, p.details, p.formality ?? ""].join(" | ")
+    [i + 1, p.category, p.name, p.details, p.formality ?? "", p.warmth]
+      .filter((part) => part != null)
+      .join(" | ")
   )
   .join("\n")}
 ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest something new):", brief.liked)}${pastLooks("LOOKS THEY TURNED DOWN (stay away from similar ones):", brief.disliked)}${seen.length ? `\nAlready suggested, do not repeat: ${seen.map(numbers).filter(Boolean).join("; ")}\n` : ""}${

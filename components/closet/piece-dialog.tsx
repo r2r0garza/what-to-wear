@@ -41,7 +41,13 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { CATEGORIES, FORMALITIES } from "@/lib/categories"
+import {
+  CATEGORIES,
+  FORMALITIES,
+  hasWarmth,
+  WARMTHS,
+  type Category,
+} from "@/lib/categories"
 import type { Piece } from "@/lib/pieces"
 import { strings } from "@/lib/strings"
 import { cn } from "@/lib/utils"
@@ -176,6 +182,7 @@ function PhotoChoice({ piece, canClean }: { piece: Piece; canClean: boolean }) {
 
 function PieceForm({ piece, onDone }: { piece: Piece; onDone: () => void }) {
   const [error, setError] = useState("")
+  const [category, setCategory] = useState(piece.category)
   const describing = piece.describeStatus === "pending"
   const [pending, startTransition] = useTransition()
 
@@ -186,6 +193,7 @@ function PieceForm({ piece, onDone }: { piece: Piece; onDone: () => void }) {
         category: form.get("category"),
         details: form.get("details"),
         formality: form.get("formality") || null,
+        warmth: form.get("warmth") || null,
         available: form.get("available") === "on",
       }).catch(() => false)
       if (saved) onDone()
@@ -240,7 +248,8 @@ function PieceForm({ piece, onDone }: { piece: Piece; onDone: () => void }) {
               <NativeSelect
                 id="piece-category"
                 name="category"
-                defaultValue={piece.category}
+                value={category}
+                onChange={(e) => setCategory(e.target.value as Category)}
                 className="w-full"
               >
                 {CATEGORIES.map((c) => (
@@ -258,9 +267,7 @@ function PieceForm({ piece, onDone }: { piece: Piece; onDone: () => void }) {
                 defaultValue={piece.formality ?? ""}
                 className="w-full"
               >
-                <NativeSelectOption value="">
-                  {t.formalityUnset}
-                </NativeSelectOption>
+                <NativeSelectOption value="">{t.unset}</NativeSelectOption>
                 {FORMALITIES.map((f) => (
                   <NativeSelectOption key={f} value={f}>
                     {strings.formalities[f]}
@@ -268,6 +275,24 @@ function PieceForm({ piece, onDone }: { piece: Piece; onDone: () => void }) {
                 ))}
               </NativeSelect>
             </Field>
+            {hasWarmth(category) && (
+              <Field>
+                <FieldLabel htmlFor="piece-warmth">{t.warmth}</FieldLabel>
+                <NativeSelect
+                  id="piece-warmth"
+                  name="warmth"
+                  defaultValue={piece.warmth ?? ""}
+                  className="w-full"
+                >
+                  <NativeSelectOption value="">{t.unset}</NativeSelectOption>
+                  {WARMTHS.map((w) => (
+                    <NativeSelectOption key={w} value={w}>
+                      {strings.warmths[w]}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Field>
+            )}
           </div>
           <Field>
             <FieldLabel htmlFor="piece-details">{t.details}</FieldLabel>

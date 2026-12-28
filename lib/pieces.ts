@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import { and, count, desc, eq, isNull, ne, notInArray } from "drizzle-orm"
 import { z } from "zod"
 import { activeCleaner } from "./ai/settings.ts"
-import { CATEGORIES, FORMALITIES } from "./categories.ts"
+import { CATEGORIES, FORMALITIES, hasWarmth, WARMTHS } from "./categories.ts"
 import { db } from "./db/index.ts"
 import { pieces, tryouts } from "./db/schema.ts"
 import { deletePhoto, processPhoto, savePhoto } from "./photos.ts"
@@ -20,6 +20,7 @@ export const pieceColumns = {
   category: pieces.category,
   details: pieces.details,
   formality: pieces.formality,
+  warmth: pieces.warmth,
   available: pieces.available,
   describeStatus: pieces.describeStatus,
   cleanStatus: pieces.cleanStatus,
@@ -91,6 +92,7 @@ export const pieceEdit = z.object({
   category: z.enum(CATEGORIES),
   details: z.string().trim().max(300),
   formality: z.enum(FORMALITIES).nullable(),
+  warmth: z.enum(WARMTHS).nullable(),
   available: z.boolean(),
 })
 
@@ -99,8 +101,12 @@ export type PieceEdit = z.infer<typeof pieceEdit>
 export const updatePiece = (userId: string, id: string, edit: PieceEdit) =>
   db()
     .update(pieces)
-    // A name typed by hand settles it. The AI no longer needs to.
-    .set(edit.name ? { ...edit, describeStatus: "done" } : edit)
+    .set({
+      ...edit,
+      warmth: hasWarmth(edit.category) ? edit.warmth : null,
+      // A name typed by hand settles it. The AI no longer needs to.
+      ...(edit.name && { describeStatus: "done" }),
+    })
     .where(owned(userId, id))
     .run().changes > 0
 

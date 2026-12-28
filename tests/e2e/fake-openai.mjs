@@ -63,6 +63,7 @@ const answers = {
           category: "Tops",
           details: "from the simulated ChatGPT plan",
           formality: "casual",
+          warmth: null,
         },
       ],
     })

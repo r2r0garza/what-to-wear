@@ -1,6 +1,6 @@
 import type { AiErrorCode, CleanerId, ProviderId } from "./ai/types.ts"
 import type { IdeaRefusal } from "./ideas.ts"
-import type { Category, Dare, Formality, Rating } from "./categories.ts"
+import type { Category, Dare, Formality, Rating, Warmth } from "./categories.ts"
 import { PAST_YEARS } from "./dates.ts"
 import type { Day } from "./occasion.ts"
 import type { QuestionId, QUESTIONS } from "./style-questions.ts"
@@ -342,6 +342,11 @@ export const strings = {
         short: "Sweater and jacket below",
         answers: { ...colder, never: "Never" },
       },
+      light: {
+        ask: "Below what temperature is a light jacket, on its own, not enough?",
+        short: "Light jacket not enough below",
+        answers: { ...colder, never: "It always is enough" },
+      },
       hot: {
         ask: "Above what temperature is it too hot for long sleeves?",
         short: "Too hot for long sleeves above",
@@ -514,7 +519,8 @@ export const strings = {
     name: "Name",
     category: "Type",
     formality: "How dressy",
-    formalityUnset: "Not set",
+    warmth: "How warm",
+    unset: "Not set",
     details: "Details",
     detailsHint: "Color, fabric, fit, anything a stylist should know",
     available: "Available to wear",
@@ -559,6 +565,12 @@ export const strings = {
     smart: "Smart",
     dressy: "Dressy",
   } satisfies Record<Formality, string>,
+
+  warmths: {
+    light: "Light",
+    medium: "Medium",
+    warm: "Warm",
+  } satisfies Record<Warmth, string>,
 }
 
 export type UploadError = keyof typeof strings.uploadErrors

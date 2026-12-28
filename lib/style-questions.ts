@@ -11,6 +11,7 @@ export const QUESTIONS = {
   sweater: { answers: [...COLDER_THAN, "never"] },
   jacket: { answers: [...COLDER_THAN, "never"] },
   layers: { answers: [...COLDER_THAN, "never"] },
+  light: { answers: [...COLDER_THAN, "never"] },
   hot: { answers: [...WARMER_THAN, "never"] },
   taste: {
     answers: [

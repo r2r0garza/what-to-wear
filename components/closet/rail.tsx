@@ -100,6 +100,7 @@ export function Rail({
         >
           {pieces.map((piece) => {
             const pinned = pins.includes(piece.id)
+            const warmth = "warmth" in piece && piece.warmth
             const status = pinned ? t.pinned : statusOf(piece)
             return (
               <button
@@ -120,7 +121,18 @@ export function Rail({
                     !piece.available && "opacity-45"
                   )}
                 />
-                <span className="line-clamp-2">{pieceName(piece)}</span>
+                {/* A third line, so a long name doesn't cut off the warmth. */}
+                <span className={warmth ? "line-clamp-3" : "line-clamp-2"}>
+                  {pieceName(piece)}
+                  {warmth && (
+                    <>
+                      {" "}
+                      <span className="whitespace-nowrap">
+                        - {strings.warmths[warmth]}
+                      </span>
+                    </>
+                  )}
+                </span>
                 {status && (
                   <Badge className="mt-1 bg-foreground text-background">
                     {status}

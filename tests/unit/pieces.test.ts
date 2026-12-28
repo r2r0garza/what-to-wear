@@ -12,6 +12,7 @@ const edit = {
   category: "Dresses",
   details: "",
   formality: "smart",
+  warmth: null,
   available: false,
 } as const
 
@@ -51,6 +52,14 @@ it("keeps each account's closet to itself", async () => {
       showClean: true,
     },
   ])
+
+  // Only jackets and knitwear have a warmth, so it goes when the type changes.
+  const warmth = () => pieces.listPieces("ana")[0].warmth
+  const coat = { ...edit, category: "Jackets", warmth: "warm" } as const
+  pieces.updatePiece("ana", id, coat)
+  expect(warmth()).toBe("warm")
+  pieces.updatePiece("ana", id, { ...coat, category: "Tops" })
+  expect(warmth()).toBeNull()
 
   await pieces.removePiece("ana", id)
   expect(pieces.listPieces("ana")).toEqual([])

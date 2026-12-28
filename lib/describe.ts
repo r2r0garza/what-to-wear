@@ -2,7 +2,7 @@ import { and, asc, eq, inArray } from "drizzle-orm"
 import { z } from "zod"
 import { ask } from "./ai/index.ts"
 import { AiError, type AiErrorCode } from "./ai/types.ts"
-import { CATEGORIES, FORMALITIES } from "./categories.ts"
+import { CATEGORIES, FORMALITIES, hasWarmth, WARMTHS } from "./categories.ts"
 import { db } from "./db/index.ts"
 import { pieces } from "./db/schema.ts"
 import { readPhoto } from "./photos.ts"
@@ -31,6 +31,12 @@ const schema = z.object({
           "Exact colors, fabric, pattern, cut and length, at most 20 words"
         ),
       formality: z.enum(FORMALITIES),
+      warmth: z
+        .enum(WARMTHS)
+        .nullable()
+        .describe(
+          "Only for Jackets and Knitwear, otherwise null. light: for when it starts to cool down, such as a denim jacket, a thin bomber, a blazer or a fine knit. medium: such as a lined jacket, a fleece, a sweatshirt or a regular sweater. warm: for real cold, such as a winter coat, a puffer or a chunky wool knit. Go by the fabric, the thickness and any lining you can see"
+        ),
     })
   ),
 })
@@ -57,6 +63,7 @@ async function describePhotos(userId: string, photos: Buffer[]) {
         category: "Tops" as const,
         details: "made up by the pretend AI, not from the photo",
         formality: "casual" as const,
+        warmth: null,
       })),
     }),
   })
@@ -94,6 +101,7 @@ async function describeBatch(userId: string, ids: string[]) {
             category: item.category,
             details: item.details.trim().slice(0, 300),
             formality: item.formality,
+            warmth: hasWarmth(item.category) ? item.warmth : null,
             describeStatus: "done",
           })
           .where(waiting(userId, [ids[i]]))
