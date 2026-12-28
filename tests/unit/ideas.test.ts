@@ -258,6 +258,38 @@ describe("with a small closet", () => {
     expect(view().ideas).toHaveLength(1)
   })
 
+  it("counts outfits with pieces of the same name as one", async () => {
+    await add("top", "Tops") // Sorted by newest first, so this becomes 2.
+    app.requestIdeas("ana", party)
+    answers = [
+      () =>
+        reply(
+          outfit([2, 4, 5], "One"),
+          outfit([3, 4, 5], "Twin"),
+          outfit([DRESS, 5], "Other")
+        ),
+    ]
+    await app.runIdeas("ana")
+    expect(view().ideas.map((i) => i.title)).toEqual(["One", "Other"])
+  })
+
+  it("puts names where the AI uses numbers", async () => {
+    app.requestIdeas("ana", party)
+    answers = [
+      () =>
+        reply({
+          ...outfit([TOP, JEANS, 4]),
+          why: "Pieces 2 and 3 match, unlike item 99.",
+          how: "Wear 2 pieces, and tuck in piece 2.",
+        }),
+    ]
+    await app.runIdeas("ana")
+    expect(view().ideas[0]).toMatchObject({
+      why: "Top and Jeans match, unlike item 99.",
+      how: "Wear 2 pieces, and tuck in Top.",
+    })
+  })
+
   it("asks again after repeats, and shows them when there is nothing else", async () => {
     const ask = async (...replies: ReturnType<typeof outfit>[]) => {
       sent = []

@@ -21,4 +21,8 @@ export type Dare = (typeof DARES)[number]
 export const OUTFIT_PROBLEMS = ["noTop", "noShoes", "noPin"] as const
 export type OutfitProblem = (typeof OUTFIT_PROBLEMS)[number]
 
+/** The short answer about something they may buy. */
+export const RATINGS = ["worth", "similar", "consider"] as const
+export type Rating = (typeof RATINGS)[number]
+
 export type Formality = (typeof FORMALITIES)[number]

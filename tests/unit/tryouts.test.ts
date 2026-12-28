@@ -16,11 +16,11 @@ async function load() {
     db().insert(users).values({ id: name, name, passwordHash: "x" }).run()
   }
   const { saveSettings } = await import("../../lib/ai/settings")
-  const choose = (provider: "fake" | "anthropic") =>
+  const choose = (provider: "fake" | "anthropic", apiKey = "") =>
     saveSettings({
       provider,
       dailyLimit: 100,
-      apiKey: "",
+      apiKey,
       forgetKey: false,
       baseUrl: "",
       describeModel: "",
@@ -70,6 +70,7 @@ it("tries something on without it joining the closet, then buys it", async () =>
   expect(app.listTryouts("ben")).toEqual([])
   expect(tryout()).toMatchObject({ status: "done", event: "" })
   expect(tryout().verdict).toContain("pretend AI")
+  expect(tryout()).toMatchObject({ rating: "consider", similar: [jeans] })
   expect(tryout().looks.map((l) => l.pieces)).toEqual([[shirt, jeans, boots]])
   expect(tryout().looks[0].event).toBe("Pretend party")
   // Normal ideas can't use it, not even when asked to.
@@ -136,4 +137,51 @@ it("retries the description, and leaves nothing behind when dropped", async () =
   await app.removePiece("ana", shirt)
   expect(app.listTryouts("ana")).toEqual([])
   expect(readdirSync(path.join(dir, "photos")).sort()).toEqual(before.sort())
+})
+
+it("shows what is similar, never as numbers, and no red without it", async () => {
+  const jeans = await own("Jeans", "Bottoms")
+  const tee = await own("Tee", "Tops")
+  const shirt = await app.addPiece("ana", photo, true)
+  await app.runPending("ana")
+  app.choose("anthropic", "sk-test")
+
+  const judged = async (...answers: object[]) => {
+    const sent: string[] = []
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      sent.push(String(init.body))
+      const text = JSON.stringify({ outfits: [], ...answers.shift()! })
+      return Response.json({
+        content: [{ type: "text", text }],
+        stop_reason: "end_turn",
+        usage: { input_tokens: 1, output_tokens: 1 },
+      })
+    })
+    app.tryAgain("ana", shirt, "")
+    await app.runPending("ana")
+    vi.unstubAllGlobals()
+    expect(answers).toEqual([])
+    expect(tryout().status).toBe("done")
+    return sent
+  }
+  // The new piece is 1, and what they own follows: the tee, then the jeans.
+  const leaky = {
+    verdict: "Pieces 2 and 3 already do the job.",
+    rating: "similar",
+    similar: [2, 1, 99, 2, 3],
+  }
+  const sent = await judged(leaky, { ...leaky, verdict: "Same cut." })
+  expect(sent[1]).toContain("called pieces by their numbers")
+  expect(tryout()).toMatchObject({
+    rating: "similar",
+    verdict: "Same cut.",
+    similar: [tee, jeans],
+  })
+
+  await judged(leaky, leaky)
+  expect(tryout().verdict).toBe("You already own 2 pieces like this.")
+
+  const unproven = { verdict: "Seen it.", rating: "similar", similar: [99] }
+  await judged(unproven, unproven)
+  expect(tryout()).toMatchObject({ rating: "consider", similar: [] })
 })

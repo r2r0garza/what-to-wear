@@ -5,6 +5,7 @@ import {
   DARES,
   FORMALITIES,
   OUTFIT_PROBLEMS,
+  RATINGS,
 } from "../categories.ts"
 import type { Asked, Day, Occasion, Reading } from "../occasion.ts"
 import type { StyleAnswers } from "../style-questions.ts"
@@ -87,7 +88,11 @@ export const tryouts = sqliteTable("tryouts", {
   status: text({ enum: ["pending", "done", "incomplete", ...AI_ERRORS] })
     .notNull()
     .default("pending"),
+  // Null until it has been judged, and on those from before there was one.
+  rating: text({ enum: RATINGS }),
   verdict: text().notNull().default(""),
+  // Ids of the closest pieces they own. Some may be removed later.
+  similar: text({ mode: "json" }).$type<string[]>().notNull().default([]),
   looks: text({ mode: "json" }).$type<TryoutLook[]>().notNull().default([]),
   startedAt: createdAt(),
 })

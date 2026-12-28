@@ -1,6 +1,6 @@
 import type { AiErrorCode, CleanerId, ProviderId } from "./ai/types.ts"
 import type { IdeaRefusal } from "./ideas.ts"
-import type { Category, Dare, Formality } from "./categories.ts"
+import type { Category, Dare, Formality, Rating } from "./categories.ts"
 import { PAST_YEARS } from "./dates.ts"
 import type { Day } from "./occasion.ts"
 import type { QuestionId, QUESTIONS } from "./style-questions.ts"
@@ -446,6 +446,18 @@ export const strings = {
     looking: "Looking at the photo…",
     working:
       "Trying it with your clothes. This can take a minute or two, and you can lock your phone.",
+    /** Instead of the AI's own words, when those can't be shown. */
+    owned: (n: number) =>
+      n
+        ? `You already own ${n} ${n === 1 ? "piece" : "pieces"} like this.`
+        : "",
+    similar: "What you already own",
+    closest: "The closest you own",
+    ratings: {
+      worth: "Worth buying",
+      similar: "You already have something similar",
+      consider: "Consider how often you'd wear it",
+    } satisfies Record<Rating, string>,
     result: (looks: number, pieces: number) =>
       looks
         ? `${looks} good ${looks === 1 ? "outfit" : "outfits"} with ${pieces} ${pieces === 1 ? "piece" : "pieces"} you own.`

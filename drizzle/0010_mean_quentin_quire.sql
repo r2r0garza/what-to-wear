@@ -1,0 +1,1 @@
+ALTER TABLE `tryouts` ADD `similar` text DEFAULT '[]' NOT NULL;

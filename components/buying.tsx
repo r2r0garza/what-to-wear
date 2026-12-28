@@ -3,6 +3,7 @@
 import { useRef } from "react"
 import { ChevronDownIcon } from "lucide-react"
 import { bought, notBuying, tryOn } from "@/app/actions"
+import type { Rating } from "@/lib/categories"
 import type { Piece } from "@/lib/pieces"
 import { strings } from "@/lib/strings"
 import type { Tryout } from "@/lib/tryouts"
@@ -26,6 +27,12 @@ import { useRefreshWhile } from "./use-refresh-while"
 
 const t = strings.buying
 
+const RATING_DOT: Record<Rating, string> = {
+  worth: "🟢",
+  similar: "🔴",
+  consider: "🟡",
+}
+
 function Candidate({
   piece,
   tryout,
@@ -39,7 +46,10 @@ function Candidate({
   onGone: () => void
 }) {
   const { pending, problem, run } = useCardAction()
-  const { status, verdict, looks } = tryout
+  const { status, rating, verdict, looks } = tryout
+  const similar = tryout.similar.flatMap(
+    (id) => closet.find((p) => p.id === id) ?? []
+  )
   const working = status === "pending"
   const failed = !working && status !== "done"
   const name = pieceName(piece)
@@ -78,10 +88,35 @@ function Candidate({
             )}
             {status === "done" && (
               <>
+                {rating && (
+                  <p className="flex items-baseline gap-2 text-lg leading-snug font-semibold">
+                    <span aria-hidden>{RATING_DOT[rating]}</span>
+                    {t.ratings[rating]}
+                  </p>
+                )}
+                {verdict && <p>{verdict}</p>}
+                {similar.length > 0 && (
+                  <div>
+                    <p className="mb-2 text-[15px] text-muted-foreground">
+                      {rating === "similar" ? t.similar : t.closest}
+                    </p>
+                    <div className="flex gap-3">
+                      {similar.map((p) => (
+                        <figure
+                          key={p.id}
+                          className="w-24 text-center text-sm leading-tight"
+                        >
+                          <PieceArt piece={p} className="mb-1.5 h-28 w-full" />
+                          {/* The picture already says its name. */}
+                          <figcaption aria-hidden>{pieceName(p)}</figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <p className="font-semibold">
                   {t.result(looks.length, own.size)}
                 </p>
-                <p>{verdict}</p>
               </>
             )}
           </div>

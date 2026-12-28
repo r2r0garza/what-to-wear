@@ -906,6 +906,8 @@ test("tries something on before buying it", async ({ page }) => {
   await expect(items).toContainText("1 good outfit with 1 piece you own", {
     timeout: 15_000,
   })
+  await expect(items).toContainText("Consider how often you'd wear it")
+  await expect(items).toContainText("The closest you own")
   await expect(items.getByRole("article")).toContainText("Pretend party")
   await shot(page, "buying")
   expect(

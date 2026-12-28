@@ -1,7 +1,13 @@
 import { z } from "zod"
 import { ask } from "./ai/index.ts"
 import { AiError } from "./ai/types.ts"
-import type { Category, Dare, OutfitProblem } from "./categories.ts"
+import {
+  RATINGS,
+  type Category,
+  type Dare,
+  type OutfitProblem,
+  type Rating,
+} from "./categories.ts"
 import { contactSheets } from "./contact-sheet.ts"
 import type { Day } from "./occasion.ts"
 import { strings } from "./strings.ts"
@@ -132,17 +138,41 @@ const purchaseSchema = z.object({
         .describe("What it is for in 1 to 5 words, such as Office day"),
     })
   ),
+  similar: z
+    .array(z.number().int())
+    .describe(
+      "Numbers of the pieces they own that come closest to it, closest first, at most 3. Empty when nothing is close"
+    ),
   verdict: z
     .string()
     .describe(
-      "What this piece would add to the wardrobe and what speaks against it, at most 45 words"
+      "What this piece would add to the wardrobe and what speaks against it, at most 45 words. When something is close, say in what way, such as the color, cut or print. Never use the numbers of pieces: the person does not know them"
+    ),
+  rating: z
+    .enum(RATINGS)
+    .describe(
+      "The verdict in one word. similar: they own something that does nearly the same job. consider: it adds something, but its narrow use, few good outfits, or what they say about themselves suggest they would seldom wear it. worth: it adds something new that they would wear often with what they own"
     ),
 })
 
 type Answer = {
   outfits: (z.infer<typeof outfitSchema> & { occasion?: string })[]
+  similar?: number[]
   verdict?: string
+  rating?: Rating
 }
+
+/** What to say about something they may buy, besides the outfits. */
+type Purchase = {
+  /** Ids of the closest pieces they own. */
+  similar: string[]
+  verdict: string
+  rating: Rating | null
+}
+
+// The AI knows pieces by number, and sometimes says "pieces 2 and 6".
+const PIECE_NUMBERS =
+  /\b(?:pieces?|items?|numbers?)\s+#?\d+(?:(?:,\s*and\s+|,\s*|\s*[&+]\s*|\s+and\s+)#?\d+)*/gi
 
 type Kind = Pick<WardrobePiece, "category">
 
@@ -235,7 +265,7 @@ export async function suggestOutfits(
   userId: string,
   brief: Brief,
   signal: AbortSignal
-): Promise<{ outfits: Outfit[]; verdict: string }> {
+): Promise<{ outfits: Outfit[] } & Purchase> {
   const { wardrobe, pins, seen, never, count, change } = brief
   const { days, daysToFill, daysLeft, considering } = brief
   const isTrip = !change && days[0]?.number != null
@@ -278,8 +308,9 @@ Piece ${number(considering)} is not theirs yet. They are in a shop, thinking of 
             ? ""
             : " Spread the outfits over different occasions that fit their wardrobe, such as work, weekends, evenings out and special events, and over the seasons the piece suits."
         }
-Only return outfits that are really good. A few, or none, is a useful answer, so never pad the list.
-In "verdict", be honest and never try to sell it. Say whether it adds something new, name any piece they own that does nearly the same job, and say what limits it. You cannot judge its fit, quality or price, so do not mention them.`
+Only return outfits that are really good. A few, or none, is a useful answer, so never pad the list. Outfits that differ only in pieces that look nearly the same, such as two black T-shirts, count as one.
+There is no weather to dress for, so the temperatures they gave do not apply. Add a layer only when it makes the look better, and never a jacket over a blazer or another jacket.
+In "verdict", be honest and never try to sell it. Say whether it adds something new, describe any piece they own that does nearly the same job, and say what limits it. The app shows photos of the pieces in "similar" below your text. You cannot judge its fit, quality or price, so do not mention them.`
       : ""
   }
 
@@ -326,7 +357,9 @@ ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest somethin
     outfits.filter((outfit) => !isIn(seen)(outfit)).length
 
   let good: Looks = []
-  let verdict = ""
+  const purchase: Purchase = { similar: [], verdict: "", rating: null }
+  // Only what is said about the purchase was wrong, not the outfits.
+  let onlyWords = false
   let problem = null as ReturnType<typeof problemOf>
   try {
     await ask({
@@ -337,7 +370,13 @@ ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest somethin
       schema: (considering ? purchaseSchema : schema) as z.ZodType<Answer>,
       signal,
       isValid: ({ outfits, ...rest }) => {
-        verdict = cut(rest.verdict ?? "", 500)
+        onlyWords = false
+        purchase.verdict = cut(rest.verdict ?? "", 500)
+        purchase.rating = rest.rating ?? null
+        purchase.similar = [...new Set(rest.similar)]
+          .flatMap((n) => pick(n)?.id ?? [])
+          .filter((id) => id !== considering)
+          .slice(0, 3)
         if (outfits.length > count) return `there were more than ${count}.`
         if (isTrip && !validDays(outfits.map((o) => o.day)))
           return "the days of the trip were not the ones asked for."
@@ -347,6 +386,11 @@ ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest somethin
         const bad = outfits.find(problemOf)
         problem = bad ? problemOf(bad) : null
         if (problem) return PROBLEM_TEXT[problem]
+        onlyWords = true
+        if (purchase.verdict.search(PIECE_NUMBERS) >= 0)
+          return "the verdict called pieces by their numbers, which the person does not know. Describe them instead."
+        if (purchase.rating === "similar" && !purchase.similar.length)
+          return 'the rating was "similar", but "similar" did not list any piece they own.'
         return outfits.length && !countNew(outfits)
           ? "every outfit was one of those already suggested. Swap at least one piece in each, or return none if nothing else works."
           : true
@@ -355,33 +399,61 @@ ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest somethin
         outfits: pretend(brief, number),
         verdict:
           "Made up by the pretend AI, so don't buy anything because of it.",
+        rating: "consider" as const,
+        similar: wardrobe.length > 1 ? [2] : [],
       }),
     })
   } catch (error) {
     if (!(error instanceof AiError) || error.code !== "invalid") throw error
     // Better fewer ideas than none, when only some of them broke a rule.
-    if (!good.length) {
+    if (!good.length && !(considering && onlyWords)) {
       if (problem && problem !== "invalid") throw new OutfitError(problem)
       throw error
     }
   }
 
+  if (purchase.verdict.search(PIECE_NUMBERS) >= 0) {
+    purchase.verdict = strings.buying.owned(purchase.similar.length)
+  }
+  // Not without something to show for it.
+  if (purchase.rating === "similar" && !purchase.similar.length) {
+    purchase.rating = "consider"
+  }
+
+  /** The text with names in place of numbers. */
+  const named = (text: string) =>
+    text.replace(PIECE_NUMBERS, (numbers) => {
+      const names = numbers.match(/\d+/g)!.map((n) => pick(Number(n))?.name)
+      return names.every(Boolean) ? names.join(" and ") : numbers
+    })
+
+  // Pieces of the same name look the same too, so that would seem a repeat.
+  const nameOf = (id: string) => {
+    const { category, name } = pick(number(id))
+    return name ? `${category} ${name.toLowerCase()}` : id
+  }
+  const looksLike = (outfit: Looks[number]) =>
+    idsOf(outfit).map(nameOf).sort().join("\n")
+
   const without = (looks: string[][]) =>
     good
       .filter((outfit) => !isIn(looks)(outfit))
-      .filter((outfit, i, all) => all.findIndex(isIn([idsOf(outfit)])) === i)
+      .filter(
+        (outfit, i, all) =>
+          all.findIndex((o) => looksLike(o) === looksLike(outfit)) === i
+      )
       .map((outfit) => ({
-        title: cut(outfit.title, 80),
+        title: cut(named(outfit.title), 80),
         occasion: cut(outfit.occasion ?? "", 60),
         pieces: idsOf(outfit),
         day: isTrip ? outfit.day : null,
-        why: cut(outfit.why, 400),
-        twist: cut(outfit.twist, 400),
-        how: cut(outfit.how, 400),
-        gap: cut(outfit.gap ?? "", 200),
+        why: cut(named(outfit.why), 400),
+        twist: cut(named(outfit.twist), 400),
+        how: cut(named(outfit.how), 400),
+        gap: cut(named(outfit.gap ?? ""), 200),
       }))
   const found = without(seen)
-  return { outfits: found.length ? found : without(never), verdict }
+  return { outfits: found.length ? found : without(never), ...purchase }
 }
 
 /** Pairs clothes up in order, without any taste. For the pretend AI. */

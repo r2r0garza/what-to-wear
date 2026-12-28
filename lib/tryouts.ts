@@ -88,10 +88,16 @@ async function judge(userId: string, { piece, tryout }: Tryout) {
     // Clothes in the laundry are still theirs, so they count here.
     const own = listPieces(userId)
     if (!own.length || !isComplete([...own, piece]))
-      return finish({ status: "incomplete", verdict: "", looks: [] })
+      return finish({
+        status: "incomplete",
+        verdict: "",
+        rating: null,
+        similar: [],
+        looks: [],
+      })
 
     const person = db().select().from(users).where(eq(users.id, userId)).get()!
-    const { outfits, verdict } = await suggestOutfits(
+    const { outfits, ...purchase } = await suggestOutfits(
       userId,
       {
         wardrobe: await withPhotos([piece, ...own]),
@@ -115,7 +121,7 @@ async function judge(userId: string, { piece, tryout }: Tryout) {
     )
     finish({
       status: "done",
-      verdict,
+      ...purchase,
       looks: outfits.map(
         ({ title, occasion, pieces, why, twist, how, gap }) => ({
           id: randomUUID(),
