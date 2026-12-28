@@ -65,7 +65,7 @@ export type Brief = {
 const SYSTEM = `You are a warm, sharp personal stylist inside a wardrobe app. You build outfits using ONLY pieces from the person's own wardrobe.
 
 Rules:
-- An outfit must be complete and physically wearable: a dress, or a top and a bottom. Never two pairs of shoes. Add shoes, a layer and a bag or accessory when the wardrobe has suitable ones.
+- An outfit must be complete and physically wearable: a dress, or a top and a bottom. Every outfit includes exactly one pair of shoes when the wardrobe has any, unless a change they ask for takes them off. Never two pairs. Add a layer and a bag or accessory when the wardrobe has suitable ones.
 - Never invent a piece the person does not own. If something is missing, say so in "gap".
 - Fit the dress code of the event and the weather.
 - "Usually" means the average of past years, not a forecast: allow for a colder, warmer or wetter day, for example with a layer.
@@ -184,6 +184,7 @@ export async function suggestOutfits(
   const number = (id: string) => wardrobe.findIndex((p) => p.id === id) + 1
   const numbers = (ids: string[]) => ids.map(number).filter(Boolean).join(" + ")
   const pick = (n: number) => wardrobe[n - 1]
+  const ownsShoes = countShoes(wardrobe) > 0
 
   /** On days of the trip, and no day twice when each needs one. */
   const validDays = (given: (number | null)[]) =>
@@ -244,6 +245,8 @@ ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest somethin
           new Set(pieces).size === pieces.length &&
           pins.every((id) => outfit.pieces.includes(number(id))) &&
           countShoes(pieces) <= 1 &&
+          // A change may take them off.
+          (!!change || !ownsShoes || countShoes(pieces) === 1) &&
           isComplete(pieces) &&
           !!outfit.title.trim() &&
           !!outfit.why.trim()

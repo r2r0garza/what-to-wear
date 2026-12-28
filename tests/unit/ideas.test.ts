@@ -213,7 +213,7 @@ describe("with a small closet", () => {
     expect(view().request?.status).toBe("pending")
     expect(app.requestIdeas("ana", party)).toBe("busy")
 
-    answers = [() => reply(outfit([DRESS, 4]), outfit([TOP, JEANS]))]
+    answers = [() => reply(outfit([DRESS, 4]), outfit([TOP, JEANS, 4]))]
     await app.runIdeas("ana")
     expect(sent[0].images).toBe(1)
     for (const text of ["EVENT: Party", "Rain", "Never tuck", "| Dress |"]) {
@@ -224,7 +224,7 @@ describe("with a small closet", () => {
     expect(view().request?.status).toBe("idle")
     expect(view().ideas.map((i) => i.pieces)).toEqual([
       [ids.dress, expect.any(String)],
-      [ids.top, ids.jeans],
+      [ids.top, ids.jeans, expect.any(String)],
     ])
     expect(app.ideasView("ben").ideas).toEqual([])
   })
@@ -236,7 +236,8 @@ describe("with a small closet", () => {
       [DRESS, DRESS],
       [DRESS, 4, 5], // two pairs of shoes
       [TOP, 4], // no bottom
-      [TOP, JEANS], // without the pinned dress
+      [DRESS], // no shoes, though the closet has some
+      [TOP, JEANS, 4], // without the pinned dress
     ]) {
       app.requestIdeas("ana", { ...party, pins: [ids.dress] })
       answers = [() => reply(outfit(bad)), () => reply(outfit(bad))]
@@ -247,7 +248,7 @@ describe("with a small closet", () => {
       expect(sent[0].text).toContain("MUST INCLUDE in every outfit: 1\n")
     }
     app.requestIdeas("ana", { ...party, pins: [ids.dress] })
-    answers = [() => reply(outfit([TOP, 4])), () => reply(outfit([DRESS]))]
+    answers = [() => reply(outfit([TOP, 4])), () => reply(outfit([DRESS, 4]))]
     await app.runIdeas("ana")
     expect(view().ideas).toHaveLength(1)
   })
@@ -264,14 +265,14 @@ describe("with a small closet", () => {
       expect(sent[0].text).toContain("WEATHER OR SETTING: Snow")
     }
     app.requestIdeas("ana", { ...party, weather: "Snow", pins: [ids.dress] })
-    answers = [() => reply(outfit([DRESS]))]
+    answers = [() => reply(outfit([DRESS, 4]))]
     await app.runIdeas("ana")
     expect(view().brief).toEqual({ weather: "Snow", pins: [ids.dress] })
 
     // A newer request that came to nothing doesn't count.
     app.requestIdeas("ana", { ...party, event: "Gym", pins: [ids.top] })
     app.stopIdeas("ana")
-    await more(DRESS, 4)
+    await more(DRESS, 5)
 
     // A change may take the piece off, and more ideas still have it.
     sent = []
@@ -286,29 +287,31 @@ describe("with a small closet", () => {
     expect(sent[0].text).not.toContain("MUST INCLUDE")
     expect(sent[0].text).toContain("It was built around 1, so that stays")
     expect(view().ideas[0].pieces).toEqual([ids.top, ids.jeans])
-    await more(DRESS, 5)
+    await more(DRESS, TOP, 4)
 
     // The next event starts afresh.
     app.requestIdeas("ana", { ...party, event: "Lunch" })
-    answers = [() => reply(outfit([DRESS]))]
+    answers = [() => reply(outfit([DRESS, 4]))]
     await app.runIdeas("ana")
     expect(view().brief).toEqual({ weather: "", pins: [] })
   })
 
   it("adds more, drops repeats, and says when there is nothing new", async () => {
     app.requestIdeas("ana", party)
-    answers = [() => reply(outfit([DRESS]))]
+    answers = [() => reply(outfit([DRESS, 4]))]
     await app.runIdeas("ana")
 
     app.requestIdeas("ana", { kind: "more", ...brief })
-    answers = [() => reply(outfit([DRESS]), outfit([JEANS, TOP], "Second"))]
+    answers = [
+      () => reply(outfit([DRESS, 4]), outfit([JEANS, TOP, 4], "Second")),
+    ]
     sent = []
     await app.runIdeas("ana")
-    expect(sent[0].text).toContain("do not repeat: 1\n")
+    expect(sent[0].text).toContain("do not repeat: 1 + 4\n")
     expect(view().ideas.map((i) => i.title)).toEqual(["A look", "Second"])
 
     app.requestIdeas("ana", { kind: "more", ...brief })
-    answers = [() => reply(outfit([TOP, JEANS]))]
+    answers = [() => reply(outfit([TOP, JEANS, 4]))]
     await app.runIdeas("ana")
     expect(view().request?.status).toBe("exhausted")
     expect(view().ideas).toHaveLength(2)
@@ -317,7 +320,7 @@ describe("with a small closet", () => {
   it("changes one look in its place and keeps the others", async () => {
     app.requestIdeas("ana", party)
     answers = [
-      () => reply(outfit([DRESS, 4], "One"), outfit([TOP, JEANS], "Two")),
+      () => reply(outfit([DRESS, 4], "One"), outfit([TOP, JEANS, 4], "Two")),
     ]
     await app.runIdeas("ana")
 
@@ -371,7 +374,7 @@ describe("with a small closet", () => {
       () =>
         reply(
           outfit([DRESS, 4], "Loved"),
-          outfit([TOP, JEANS], "Refused"),
+          outfit([TOP, JEANS, 4], "Refused"),
           outfit([DRESS, 5], "Neither")
         ),
     ]
@@ -409,11 +412,11 @@ describe("with a small closet", () => {
     })
     app.requestIdeas("ana", { ...party, event: "Dinner" })
     sent = []
-    answers = [() => reply(outfit([1, 2]))]
+    answers = [() => reply(outfit([1, 2, 3]))]
     await app.runIdeas("ana")
     expect(sent[0].text).toMatch(/SAVED.*\n- Loved, for "Party": Dress \+ /)
     expect(sent[0].text).toMatch(
-      /TURNED DOWN.*\n- Refused, for "Party": Top \+ Jeans\n/
+      /TURNED DOWN.*\n- Refused, for "Party": Top \+ Jeans \+ /
     )
     expect(sent[0].text).not.toContain("Neither")
     expect(view().request?.status).toBe("exhausted")
@@ -427,7 +430,7 @@ describe("with a small closet", () => {
     // Brought back after it left the screen, it joins the ideas at the end.
     expect(app.rejectedLooks("ben")).toEqual([])
     app.requestIdeas("ana", { ...party, event: "Lunch" })
-    answers = [() => reply(outfit([1, 2, 3], "Fresh"))]
+    answers = [() => reply(outfit([1, 2, 4], "Fresh"))]
     await app.runIdeas("ana")
     expect(view().ideas.map((i) => i.title)).toEqual(["Fresh"])
     expect(app.rejectedLooks("ana")).toHaveLength(3)
@@ -468,7 +471,7 @@ describe("with a small closet", () => {
 
   it("picks a request up again after a restart, without running it twice", async () => {
     app.requestIdeas("ana", party)
-    answers = [() => reply(outfit([DRESS]))]
+    answers = [() => reply(outfit([DRESS, 4]))]
     await Promise.all([app.runIdeas("ana"), app.runIdeas("ana")])
     expect(sent).toHaveLength(1)
     expect(view().ideas).toHaveLength(1)
@@ -479,7 +482,7 @@ describe("with a small closet", () => {
     const near = { lat: 25.68661, lon: -100.31611 }
     const parsed = app.ideaInput.parse({ ...party, near })
     app.requestIdeas("ana", parsed)
-    answers = [() => reply(outfit([DRESS]))]
+    answers = [() => reply(outfit([DRESS, 4]))]
     await app.runIdeas("ana")
     expect(sent[0].text).toContain("Build 5 clearly different outfits")
     expect(sent[0].text).toContain(
@@ -510,7 +513,7 @@ describe("with a small closet", () => {
     answers = [() => reply(outfit([DRESS, 5]))]
     await app.runIdeas("ana")
     app.requestIdeas("ana", { kind: "more", ...brief })
-    answers = [() => reply(outfit([TOP, JEANS]))]
+    answers = [() => reply(outfit([TOP, JEANS, 4]))]
     await app.runIdeas("ana")
     expect(sent[0].text).toContain("Sunday 2026-12-27, rain")
     expect(sent[1].text).toContain("Sunday 2026-12-27, rain")
@@ -529,7 +532,7 @@ describe("with a small closet", () => {
     ] as const) {
       weatherWorks = works
       app.requestIdeas("ana", { ...party, event: missing, near })
-      answers = [() => reply(outfit([DRESS]))]
+      answers = [() => reply(outfit([DRESS, 4]))]
       await app.runIdeas("ana")
       expect(view().ideas[0].day).toMatchObject({ weather: null, missing })
       expect(sent.at(-1)!.text).toContain("Sunday 2026-12-27, no forecast\n")
@@ -556,9 +559,11 @@ describe("with a small closet", () => {
     app.requestIdeas("ana", { ...trip, dates })
     const looks = (...days: number[]) =>
       reply(
-        ...[[DRESS], [TOP, JEANS], [DRESS, 4]].map((pieces, i) =>
-          outfit(pieces, `Look ${i}`, days[i])
-        )
+        ...[
+          [DRESS, 5],
+          [TOP, JEANS, 4],
+          [DRESS, 4],
+        ].map((pieces, i) => outfit(pieces, `Look ${i}`, days[i]))
       )
     // Two outfits for one day and none for another is not a plan.
     answers = [() => looks(1, 1, 3), () => looks(3, 1, 2)]
@@ -588,7 +593,7 @@ describe("with a small closet", () => {
     app.rejectIdea("ana", view().ideas[1].id)
     app.requestIdeas("ana", { kind: "more", ...brief })
     sent = []
-    answers = [() => reply(outfit([DRESS, 5], "Extra", 2))]
+    answers = [() => reply(outfit([DRESS, TOP, 5], "Extra", 2))]
     await app.runIdeas("ana")
     expect(sent[0].text).toContain("no outfit yet, so start there: 2.")
     expect(view().ideas.at(-1)).toMatchObject({
@@ -600,7 +605,7 @@ describe("with a small closet", () => {
   it("averages the last five years on record, even for February 29", async () => {
     said = { ...PLAIN, city: "Paris", country: "FR", start: "2028-02-29" }
     app.requestIdeas("ana", party)
-    answers = [() => reply(outfit([DRESS]))]
+    answers = [() => reply(outfit([DRESS, 4]))]
     await app.runIdeas("ana")
     expect(
       lookups.slice(2).map((url) => url.searchParams.get("end_date"))
@@ -614,13 +619,13 @@ describe("with a small closet", () => {
     said = { ...said, start: "2027-12-25" }
     lookups = []
     app.requestIdeas("ana", { ...party, event: "Christmas" })
-    answers = [() => reply(outfit([DRESS]))]
+    answers = [() => reply(outfit([DRESS, 4]))]
     await app.runIdeas("ana")
     expect(lookups[2].searchParams.get("start_date")).toBe("2025-12-25")
 
     archiveWorks = false
     app.requestIdeas("ana", { ...party, event: "Christmas dinner" })
-    answers = [() => reply(outfit([DRESS]))]
+    answers = [() => reply(outfit([DRESS, 4]))]
     await app.runIdeas("ana")
     expect(view().ideas[0].day).toMatchObject({
       weather: null,
@@ -631,7 +636,7 @@ describe("with a small closet", () => {
   it("plans a trip without dates, and no longer than two weeks", async () => {
     said = { ...PLAIN, trip: true, city: "Paris", days: 30 }
     app.requestIdeas("ana", { ...party, dates: null })
-    answers = [() => reply(outfit([DRESS], "Look", 14))]
+    answers = [() => reply(outfit([DRESS, 4], "Look", 14))]
     await app.runIdeas("ana")
     expect(sent[0].text).toContain("Build 14 clearly")
     expect(sent[0].text).toContain("- Day 14, Paris, date not known\n")
@@ -641,7 +646,7 @@ describe("with a small closet", () => {
     // Said outright, there is nothing to ask.
     said = { ...said, days: 2, start: "2026-12-28" }
     app.requestIdeas("ana", { ...party, event: "Two days from tomorrow" })
-    answers = [() => reply(outfit([TOP, JEANS], "Look", 1))]
+    answers = [() => reply(outfit([TOP, JEANS, 4], "Look", 1))]
     await app.runIdeas("ana")
     expect(view().ideas[0].day?.date).toBe("2026-12-28")
   })
@@ -650,7 +655,7 @@ describe("with a small closet", () => {
     const ask = async (event: string) => {
       sent = []
       app.requestIdeas("ana", { ...party, event })
-      answers = [() => reply(outfit([DRESS]))]
+      answers = [() => reply(outfit([DRESS, 4]))]
       await app.runIdeas("ana")
       return sent[0].text
     }
@@ -694,10 +699,13 @@ it("needs enough clothes for a whole outfit", async () => {
 
 it("plays with the sample clothes while the closet is empty", async () => {
   app.requestIdeas("ana", party)
-  answers = [() => reply(outfit([1]))]
+  answers = [() => reply(outfit([1, numberOf("Gold block heels")]))]
   await app.runIdeas("ana")
   expect(sent[0].images).toBe(0)
-  expect(view().ideas[0].pieces).toEqual(["sample-emerald-satin-slip-dress"])
+  expect(view().ideas[0].pieces).toEqual([
+    "sample-emerald-satin-slip-dress",
+    "sample-gold-block-heels",
+  ])
 })
 
 it("numbers the photos on as many sheets as it takes", async () => {
