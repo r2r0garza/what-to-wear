@@ -208,7 +208,7 @@ export const strings = {
       fresh: "Fresh",
       bold: "Surprise me",
     } satisfies Record<Dare, string>,
-    weather: "Weather or setting",
+    weather: "Setting or venue",
     weatherHint: "Partly outdoors, strong air conditioning",
     weatherNote:
       "The forecast is looked up for you, where you are or in the place you name.",

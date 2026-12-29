@@ -582,9 +582,9 @@ test("suggests outfits, changes one, finds more and stops", async ({
   await expect(news).toBeEmpty()
   await openOptions(page)
   await page.getByRole("button", { name: "Surprise me" }).click()
-  await page.getByLabel("Weather or setting").fill("Snow")
+  await page.getByLabel("Setting or venue").fill("Snow")
   await page.getByLabel("Always keep in mind").fill("No high heels")
-  await page.getByLabel("Weather or setting").focus()
+  await page.getByLabel("Setting or venue").focus()
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible()
   await shot(page, "ideas-form")
   // Phones show everything to fill in before the button.
@@ -611,7 +611,7 @@ test("suggests outfits, changes one, finds more and stops", async ({
     const options = page.getByRole("button", { name: "Options" })
     await options.click()
     await expect(options).toContainText("Surprise me · Snow")
-    await expect(page.getByLabel("Weather or setting")).toBeHidden()
+    await expect(page.getByLabel("Setting or venue")).toBeHidden()
     await shot(page, "ideas-folded")
   }
 
@@ -626,7 +626,7 @@ test("suggests outfits, changes one, finds more and stops", async ({
   const mustInclude = page.getByText("Must include: Black oversized")
   const builtAround = page.getByText("Built around: Black oversized blazer")
   await expect(builtAround).toBeVisible()
-  await expect(page.getByText("Weather or setting: Snow")).toBeVisible()
+  await expect(page.getByText("Setting or venue: Snow")).toBeVisible()
   await expect(mustInclude).toBeHidden()
   await expect(page.locator("#weather")).toHaveValue("")
   await page.waitForTimeout(700) // the smooth scroll to the ideas
@@ -677,7 +677,7 @@ test("suggests outfits, changes one, finds more and stops", async ({
   await page.getByRole("button", { name: "Black oversized blazer" }).click()
   await page.getByRole("button", { name: "Build an outfit around" }).click()
   await openOptions(page)
-  await page.getByLabel("Weather or setting").fill("Rain")
+  await page.getByLabel("Setting or venue").fill("Rain")
   await page.getByRole("button", { name: "Give me outfit ideas" }).click()
   await expect(news).toContainText("Going through the closet")
   await expect(
@@ -688,7 +688,7 @@ test("suggests outfits, changes one, finds more and stops", async ({
   await expect(news).toBeEmpty()
   // Nothing came of it, so there is no need to choose them again.
   await expect(mustInclude).toBeVisible()
-  await expect(page.getByLabel("Weather or setting")).toHaveValue("Rain")
+  await expect(page.getByLabel("Setting or venue")).toHaveValue("Rain")
 
   // News about one look shows on its card, not up at the form.
   await cards.nth(1).getByRole("textbox").fill("add a bag")
