@@ -342,6 +342,45 @@ describe("with a small closet", () => {
     expect(view().ideas.map((i) => i.title)).toEqual(["Good"])
   })
 
+  it("never stacks a dress, trousers or a skirt, unless asked to", async () => {
+    await add("Skirt", "Bottoms")
+    // The newest of a type comes first, and the shoes move to 5 and 6.
+    const SKIRT = 3
+    const JEANS = 4
+    const ask = async (pieces: number[], pins: string[] = []) => {
+      app.requestIdeas("ana", { ...party, pins })
+      answers = [() => reply(outfit(pieces)), () => reply(outfit(pieces))]
+      sent = []
+      await app.runIdeas("ana")
+      return view().request?.status
+    }
+    for (const stacked of [
+      [DRESS, JEANS, SKIRT, 5],
+      [DRESS, JEANS, 5],
+      [DRESS, SKIRT, 5],
+      [TOP, JEANS, SKIRT, 5],
+    ]) {
+      expect(await ask(stacked), String(stacked)).toBe("clash")
+      expect(sent[1].text).toContain("Use only one of them")
+    }
+    expect(await ask([DRESS, 5])).toBe("idle")
+    expect(await ask([TOP, SKIRT, 5])).toBe("idle")
+    await add("Black tights", "Accessories")
+    const TIGHTS = 7
+    expect(await ask([DRESS, TIGHTS, 5])).toBe("idle")
+    expect(await ask([TOP, SKIRT, TIGHTS, 5])).toBe("idle")
+    expect(await ask([DRESS, JEANS, 5], [ids.dress, ids.jeans])).toBe("idle")
+    app.requestIdeas("ana", {
+      kind: "change",
+      ideaId: view().ideas[0].id,
+      change: "Skirt over the jeans",
+      dare: "easy",
+    })
+    answers = [() => reply(outfit([TOP, JEANS, SKIRT, 5]))]
+    await app.runIdeas("ana")
+    expect(view().request?.status).toBe("idle")
+  })
+
   it("wants a top under a jacket, unless a change takes it off", async () => {
     await add("Suit jacket", "Jackets")
     const JACKET = 4 // The shoes move to 5 and 6.

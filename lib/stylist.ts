@@ -82,6 +82,7 @@ const SYSTEM = `You are a warm, sharp personal stylist inside a wardrobe app. Yo
 
 Rules:
 - An outfit must be complete and physically wearable: a dress, or a top and a bottom. Every outfit includes exactly one pair of shoes when the wardrobe has any, unless a change they ask for takes them off. Never two pairs. Under a jacket or a vest there is always a top when the wardrobe has any, unless a change they ask for takes it off; over a dress it needs none. If no top is dressy enough for the event, still use the closest one, and name the better one in "gap". Add a layer and a bag or accessory when the wardrobe has suitable ones.
+- An outfit has exactly one main piece for the lower body: a dress, or trousers, or a skirt, or shorts. Never combine them: no dress over trousers, no skirt over trousers, no dress with a skirt, and no two dresses, whatever the weather or the wish for a surprise. Tights or stockings are not one of these: they go under a dress or a skirt when it is cool, or colder than the person said they want their legs covered, and stay out of it in warm weather. They never replace trousers or a skirt. Only a change they ask for, or pieces that must be included, can make an exception.
 - Never invent a piece the person does not own. If something is missing, say so in "gap".
 - Fit the dress code of the event and the weather.
 - Pieces with matching names, such as "Gray suit jacket" and "Gray suit pants", are parts of one suit. For a formal event, wear the parts together. When it is more relaxed, a part may go with other clothes instead.
@@ -197,6 +198,11 @@ export function isComplete(pieces: Kind[]) {
 export const countShoes = (pieces: Kind[]) =>
   pieces.filter((p) => p.category === "Shoes").length
 
+/** Dresses, trousers and skirts. An outfit has one of these. */
+const countMains = (pieces: Kind[]) =>
+  pieces.filter((p) => p.category === "Dresses" || p.category === "Bottoms")
+    .length
+
 const hasTop = (pieces: Kind[]) =>
   pieces.some((p) => p.category === "Tops" || p.category === "Knitwear")
 
@@ -208,6 +214,8 @@ const isBareUnderJacket = (pieces: Kind[]) =>
 
 /** What to tell the AI about each problem. */
 const PROBLEM_TEXT: Record<OutfitProblem | "invalid", string> = {
+  clash:
+    "an outfit combined a dress, trousers or a skirt with another of those. Use only one of them in each outfit.",
   noTop:
     "an outfit had a jacket or vest with no top under it, though the wardrobe has tops.",
   noShoes: "an outfit had no shoes, though the wardrobe has some.",
@@ -279,6 +287,8 @@ export async function suggestOutfits(
   const pick = (n: number) => wardrobe[n - 1]
   const ownsShoes = countShoes(wardrobe) > 0
   const ownsTop = hasTop(wardrobe)
+  const pinned = wardrobe.filter((p) => pins.includes(p.id))
+  const mostMains = Math.max(1, countMains(pinned))
 
   /** On days of the trip, and no day twice when each needs one. */
   const validDays = (given: (number | null)[]) =>
@@ -346,6 +356,8 @@ ${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest somethin
     if (!pieces.every(Boolean) || new Set(pieces).size < pieces.length)
       return "invalid"
     if (!pins.every((id) => outfit.pieces.includes(number(id)))) return "noPin"
+    // Unless they asked for it, in a change or by choosing both.
+    if (!change && countMains(pieces) > mostMains) return "clash"
     // A change may take these off.
     if (!change && ownsShoes && !countShoes(pieces)) return "noShoes"
     if (!change && ownsTop && isBareUnderJacket(pieces)) return "noTop"
@@ -477,11 +489,14 @@ function pretend(
       of("Tops", "Knitwear").map((top) => [top, bottom])
     ),
   ]
+  const mostMains = Math.max(1, countMains(pinned))
   return bases
     .map((base) => {
       const shoes = countShoes(pinned) ? [] : of("Shoes").slice(0, 1)
-      return [...new Set([...base, ...pinned, ...shoes])].map((p) => p.id)
+      return [...new Set([...base, ...pinned, ...shoes])]
     })
+    .filter((outfit) => countMains(outfit) <= mostMains)
+    .map((outfit) => outfit.map((p) => p.id))
     .filter((outfit) => !seen.some((s) => same(s, outfit)))
     .slice(0, count)
     .map((outfit, i) => ({

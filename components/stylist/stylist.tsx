@@ -49,6 +49,7 @@ const WORTH_RETRYING = [
   "busy",
   "failed",
   "invalid",
+  "clash",
   "noTop",
   "noShoes",
   "noPin",
@@ -65,6 +66,7 @@ function failureOf(request: IdeasView["request"]) {
     case "exhausted":
       return null
     case "invalid":
+    case "clash":
     case "noTop":
     case "noShoes":
     case "noPin":

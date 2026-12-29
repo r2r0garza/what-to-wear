@@ -273,6 +273,8 @@ export const strings = {
       close: "Close",
       invalid:
         "The AI tried twice, but its outfits didn't work, for example with a piece you don't own or no bottom. Trying again often helps.",
+      clash:
+        "The AI tried twice, but kept combining a dress, pants or a skirt in one outfit. Trying again often helps.",
       noTop:
         "The AI tried twice, but left out the shirt under a jacket. Try again, or add a top that suits this event.",
       noShoes:
