@@ -1,6 +1,7 @@
 import { cleanPending } from "./clean.ts"
 import { runIdeas } from "./ideas.ts"
 import { describePending } from "./describe.ts"
+import { learnPending } from "./inspiration.ts"
 import { dressPending } from "./mannequin.ts"
 import { judgePending } from "./tryouts.ts"
 
@@ -12,4 +13,5 @@ export const runPending = (userId: string) =>
     cleanPending(userId),
     runIdeas(userId),
     dressPending(userId),
+    learnPending(userId),
   ])

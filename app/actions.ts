@@ -26,6 +26,15 @@ import {
   wornDate,
   type IdeaRefusal,
 } from "@/lib/ideas"
+import {
+  addArticle,
+  approveTips,
+  articleText,
+  readAgain,
+  removeInspiration,
+  tipList,
+  TooManyInspirationsError,
+} from "@/lib/inspiration"
 import { requestMannequin, sweepMannequins } from "@/lib/mannequin"
 import { runPending } from "@/lib/pending"
 import { styleAnswers } from "@/lib/style-questions"
@@ -232,6 +241,40 @@ export async function answerStyle(answers: unknown) {
   const user = await requireUser()
   saveStyleAnswers(user.id, styleAnswers.parse(answers))
   revalidatePath("/")
+}
+
+/** Has the AI read an article. False when there is no room for more. */
+export async function addInspiration(text: string) {
+  const user = await requireUser()
+  try {
+    addArticle(user.id, articleText.parse(text))
+  } catch (error) {
+    if (error instanceof TooManyInspirationsError) return false
+    throw error
+  }
+  after(() => runPending(user.id))
+  revalidatePath("/inspiration")
+  return true
+}
+
+export async function retryInspiration(id: string) {
+  const user = await requireUser()
+  readAgain(user.id, z.string().parse(id))
+  after(() => runPending(user.id))
+  revalidatePath("/inspiration")
+}
+
+/** The stylist goes by these tips from now on. */
+export async function approveInspiration(id: string, tips: string[]) {
+  const user = await requireUser()
+  approveTips(user.id, z.string().parse(id), tipList.parse(tips))
+  revalidatePath("/inspiration")
+}
+
+export async function dropInspiration(id: string) {
+  const user = await requireUser()
+  await removeInspiration(user.id, z.string().parse(id))
+  revalidatePath("/inspiration")
 }
 
 /** Saves the AI settings, then tries them. Null when they are not valid. */

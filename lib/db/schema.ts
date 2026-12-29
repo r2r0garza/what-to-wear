@@ -176,6 +176,30 @@ export const ideas = sqliteTable(
   (t) => [index("ideas_user").on(t.userId, t.createdAt)]
 )
 
+/** An article or a picture they like, and the styling tips found in it. */
+export const inspirations = sqliteTable(
+  "inspirations",
+  {
+    // Also names the files of the picture, if it is one.
+    id: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    isPicture: integer({ mode: "boolean" }).notNull().default(false),
+    // The article, only until the AI has read it.
+    text: text().notNull().default(""),
+    title: text().notNull().default(""),
+    tips: text({ mode: "json" }).$type<string[]>().notNull().default([]),
+    status: text({ enum: ["pending", "done", ...AI_ERRORS] })
+      .notNull()
+      .default("pending"),
+    // The stylist goes by the tips from then on, until they are too old.
+    approvedAt: integer({ mode: "timestamp_ms" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("inspirations_user").on(t.userId)]
+)
+
 /** A single row, always with id 1. */
 export const aiSettings = sqliteTable("ai_settings", {
   id: integer().primaryKey(),
@@ -200,7 +224,7 @@ export const aiCalls = sqliteTable(
     id: integer().primaryKey(),
     userId: text().references(() => users.id, { onDelete: "set null" }),
     task: text({
-      enum: ["describe", "read", "outfit", "clean", "dress"],
+      enum: ["describe", "read", "outfit", "clean", "dress", "learn"],
     }).notNull(),
     provider: text({ enum: PROVIDERS }).notNull(),
     model: text().notNull(),

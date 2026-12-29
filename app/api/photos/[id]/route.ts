@@ -1,3 +1,4 @@
+import { ownsPicture } from "@/lib/inspiration"
 import { readPhoto } from "@/lib/photos"
 import { findPiece } from "@/lib/pieces"
 import { currentUser } from "@/lib/session"
@@ -9,7 +10,10 @@ export async function GET(
   const { id } = await params
   const user = await currentUser()
   // The same answer for "not yours" and "not there", so ids reveal nothing.
-  const piece = user && findPiece(user.id, id)
+  const piece =
+    user &&
+    (findPiece(user.id, id) ??
+      (ownsPicture(user.id, id) ? { cleanId: null } : null))
   if (!piece) return new Response(null, { status: 404 })
 
   const { searchParams } = new URL(request.url)

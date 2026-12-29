@@ -811,7 +811,7 @@ test("saves, rejects and wears looks", async ({ page }) => {
   await shot(page, "links")
   if (test.info().project.name === "phone") {
     await page.getByRole("button", { name: "Menu" }).click()
-    await expect(page.getByRole("menuitem")).toHaveCount(5)
+    await expect(page.getByRole("menuitem")).toHaveCount(6)
     await shot(page, "menu")
     await page.emulateMedia({ colorScheme: "dark" })
     await shot(page, "menu-dark")
@@ -863,7 +863,7 @@ test("only the admin sees settings", async ({ page }) => {
   await expect(newsOf(page)).toContainText("sample clothes")
   if (test.info().project.name === "phone") {
     await page.getByRole("button", { name: "Menu" }).click()
-    await expect(page.getByRole("menuitem")).toHaveCount(4)
+    await expect(page.getByRole("menuitem")).toHaveCount(5)
   }
   await expect(page.getByText("Settings", { exact: true })).toHaveCount(0)
   expect((await page.goto("/settings"))?.status()).toBe(404)
@@ -1018,4 +1018,67 @@ test("shows a look on a mannequin", async ({ page, browser }) => {
   await expect(
     page.getByRole("button", { name: "Dress it again" })
   ).toBeVisible()
+})
+
+test("turns articles and pictures into tips", async ({ page, browser }) => {
+  const user = `inspiration-${test.info().project.name}`
+  createAccount(user, "--admin")
+  await signIn(page, user)
+  await go(page, "Settings")
+  await page.getByLabel("AI provider").selectOption("fake")
+  await page.getByRole("button", { name: "Save and check" }).click()
+  await expect(page.getByText("Saved and connected")).toBeVisible()
+  await page.getByRole("link", { name: "Back to the closet" }).click()
+  await expect(
+    page.getByRole("group", { name: "Clothes in the closet" })
+  ).toBeVisible()
+  if (test.info().project.name === "desktop") {
+    // The narrowest screen that shows the links instead of the menu.
+    await page.setViewportSize({ width: 1024, height: 720 })
+  }
+  await shot(page, "inspiration-link")
+
+  await go(page, "Inspiration")
+  await expect(page).toHaveURL(/\/inspiration$/)
+  await page.getByLabel("Text of an article").fill("Brown is back. ".repeat(99))
+  await shot(page, "inspiration-empty")
+  await page.getByRole("button", { name: "Get tips from it" }).click()
+  const cards = page.getByRole("article", { name: "Pretend trends" })
+  await expect(cards).toHaveCount(1, { timeout: 15_000 })
+  await expect(page.getByLabel("Text of an article")).toHaveValue("")
+
+  await cards.getByLabel("Tip 1").fill("Brown with navy")
+  await cards.getByLabel("Tip 2").fill("")
+  await cards.getByRole("button", { name: "Use these tips" }).click()
+  await expect(cards).toContainText("Your stylist goes by these since")
+  await expect(cards.getByRole("listitem")).toHaveText(["Brown with navy"])
+  await page.reload()
+  await expect(cards.getByRole("listitem")).toHaveText(["Brown with navy"])
+
+  await page
+    .getByLabel("Add a picture or a screenshot")
+    .setInputFiles(photo("sideways.heic"))
+  await expect(cards).toHaveCount(2, { timeout: 15_000 })
+  const picture = page.getByRole("img", { name: "The picture you added" })
+  await expect
+    .poll(() => picture.evaluate((i) => (i as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0)
+  await shot(page, "inspiration")
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+  ).toBe(true)
+
+  // Only for whoever added it.
+  const src = await picture.getAttribute("src")
+  const stranger = await browser.newContext()
+  expect(
+    (await stranger.request.get(new URL(src!, page.url()).href)).status()
+  ).toBe(404)
+  await stranger.close()
+
+  await cards.first().getByRole("button", { name: "Remove" }).click()
+  await page.getByRole("button", { name: "Yes, remove it" }).click()
+  await expect(cards).toHaveCount(1)
 })

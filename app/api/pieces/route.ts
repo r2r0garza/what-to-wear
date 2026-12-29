@@ -1,4 +1,5 @@
 import { after } from "next/server"
+import { addPicture, TooManyInspirationsError } from "@/lib/inspiration"
 import { runPending } from "@/lib/pending"
 import { BadPhotoError, MAX_PHOTO_BYTES } from "@/lib/photos"
 import { addPiece, ClosetFullError } from "@/lib/pieces"
@@ -32,14 +33,18 @@ export async function POST(request: Request) {
   const data = await readBody(request)
   if (!data) return refuse(413, "tooBig")
   try {
-    const considering = new URL(request.url).searchParams.has("considering")
-    const id = await addPiece(user.id, data, considering)
+    const { searchParams } = new URL(request.url)
+    const id = searchParams.has("inspiration")
+      ? await addPicture(user.id, data)
+      : await addPiece(user.id, data, searchParams.has("considering"))
     // The photo is safe by now, whatever happens to its description.
     after(() => runPending(user.id))
     return Response.json({ id }, { status: 201 })
   } catch (error) {
     if (error instanceof BadPhotoError) return refuse(422, "unreadable")
     if (error instanceof ClosetFullError) return refuse(409, "full")
+    if (error instanceof TooManyInspirationsError)
+      return refuse(409, "tooManyInspirations")
     console.error("Upload failed:", error)
     return refuse(500, "failed")
   }

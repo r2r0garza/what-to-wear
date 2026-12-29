@@ -257,7 +257,7 @@ export function Buying({
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const addButton = useRef<HTMLButtonElement>(null)
-  const { upload, progress, problem } = useUploads({ considering: true })
+  const { upload, progress, problem } = useUploads({ purpose: "considering" })
   useRefreshWhile(tryouts.some(({ tryout }) => tryout.status === "pending"))
   return (
     <>

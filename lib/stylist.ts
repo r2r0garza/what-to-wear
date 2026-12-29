@@ -65,6 +65,8 @@ export type Brief = {
   /** Looks the person saved, and ones they turned down. */
   liked: PastLook[]
   disliked: PastLook[]
+  /** From articles and pictures they like, approved by them. */
+  tips: string[]
   /** Outfits already suggested for this event, or turned down for any. */
   seen: string[][]
   /** Those that may not come back even when there is nothing new. */
@@ -95,6 +97,7 @@ Rules:
 - "About the person" has their own answers to some questions, some in their own words. Compare its temperatures with what it feels like at the time of day of the event, or at the coldest time they are out. Once it is colder than they said for a sweater, a jacket or both, the outfit includes those layers, whatever others would wear. If the wardrobe has none, say so in "gap". A suit jacket or a suit vest does not count as the sweater or the warm jacket: add a coat or jacket that goes over it and suits the event, or say in "gap" that one is missing.
 - Wanting their legs covered never rules out a dress or a skirt: a long one, or tights or stockings under a shorter one, covers them as well as trousers do. When the event calls for a dress, such as a wedding, keep it in the cold and cover the legs that way. If the wardrobe has no tights and the look needs them, say so in "gap".
 - When wishes conflict, the event and any change they ask for come first, then "keep in mind always", then "about the person".
+- "Inspiration" has styling tips from articles and pictures the person likes, to keep the looks current. They are ideas for combining pieces, not orders: these rules, the event, the weather and everything the person said come first, and a tip that needs a piece they do not own is skipped. When a look uses one, say so in "twist".
 - Do not comment on the person's body.
 - Write to the person as "you", plainly, no hype. Call pieces by their names, never by their numbers.
 - The numbered pictures, when there are any, show the wardrobe. Each number is printed below its piece. Trust the pictures for color and shape.
@@ -106,6 +109,12 @@ const DARE_TEXT: Record<Dare, string> = {
   fresh:
     "Look for pairings the person probably has not tried: unexpected color matches, dressing a casual piece up or a dressy one down, layering, wearing a piece in a new way. Now and then that can be parts of two suits that clearly contrast. Still wearable.",
   bold: "Be daring: unusual color, texture and layering choices. Each look needs a real surprise that still works as an outfit and suits the event. Mixing parts of different suits is welcome.",
+}
+
+const TIPS_TEXT: Record<Dare, string> = {
+  easy: "use one only when it comes naturally",
+  fresh: "work them into some of the outfits, where the pieces allow it",
+  bold: "lean on them, where the pieces allow it",
 }
 
 const outfitSchema = z.object({
@@ -333,7 +342,7 @@ EVENT: ${brief.event || "none in particular"}
 WEATHER OR SETTING: ${brief.weather || "not given"}
 ${days.length ? `FORECAST:\n${days.map((day) => `- ${forecastFor(day)}`).join("\n")}\n` : ""}${aboutPerson(brief.styleAnswers)}KEEP IN MIND ALWAYS: ${brief.styleNotes || "nothing given"}
 HOW ADVENTUROUS: ${DARE_TEXT[brief.dare]}
-${pins.length ? `MUST INCLUDE in every outfit: ${pins.map(number).join(", ")}\n` : ""}
+${brief.tips.length ? `INSPIRATION (${TIPS_TEXT[brief.dare]}):\n${brief.tips.map((tip) => `- ${tip}`).join("\n")}\n` : ""}${pins.length ? `MUST INCLUDE in every outfit: ${pins.map(number).join(", ")}\n` : ""}
 WARDROBE (number | type | name | details | formality | warmth, for jackets and knitwear):
 ${wardrobe
   .map((p, i) =>

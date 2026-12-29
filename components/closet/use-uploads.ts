@@ -6,15 +6,17 @@ import { strings, type UploadError } from "@/lib/strings"
 
 const MAX_PHOTOS = 100
 
+type Purpose = "considering" | "inspiration"
+
 async function send(
   file: File,
-  considering: boolean
+  purpose?: Purpose
 ): Promise<UploadError | null> {
   try {
-    const response = await fetch(
-      `/api/pieces${considering ? "?considering" : ""}`,
-      { method: "POST", body: file }
-    )
+    const response = await fetch(`/api/pieces${purpose ? `?${purpose}` : ""}`, {
+      method: "POST",
+      body: file,
+    })
     if (response.ok) return null
     // A reverse proxy may refuse a big photo before the app sees it.
     if (response.status === 413) return "tooBig"
@@ -27,10 +29,10 @@ async function send(
 
 /** Sends photos one at a time, so one bad file never loses the others. */
 export function useUploads({
-  considering = false,
+  purpose,
 }: {
-  /** For something they may buy, which stays out of the closet. */
-  considering?: boolean
+  /** What a photo is for, when it does not go in the closet. */
+  purpose?: Purpose
 } = {}) {
   const router = useRouter()
   const busy = useRef(false)
@@ -49,11 +51,9 @@ export function useUploads({
     const failed = new Map<UploadError, string[]>()
     for (const [i, file] of files.entries()) {
       setProgress(
-        considering
-          ? strings.buying.uploading
-          : t.uploading(i + 1, files.length)
+        purpose ? strings.buying.uploading : t.uploading(i + 1, files.length)
       )
-      const error = await send(file, considering)
+      const error = await send(file, purpose)
       if (!error) {
         router.refresh()
         continue

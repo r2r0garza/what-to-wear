@@ -5,6 +5,7 @@ import { AiError } from "./ai/types.ts"
 import { DARES } from "./categories.ts"
 import { db } from "./db/index.ts"
 import { ideaRequests, ideas, users } from "./db/schema.ts"
+import { currentTips } from "./inspiration.ts"
 import {
   needsDates,
   planOccasion,
@@ -315,7 +316,7 @@ export const withPhotos = (
     }))
   )
 
-/** Saved and rejected looks, which show the stylist their taste. */
+/** What shows the stylist their taste: past looks, and tips they approved. */
 export function tasteOf(userId: string) {
   // Names, since some of these pieces may be in the laundry.
   const names = new Map(listPieces(userId).map((p) => [p.id, p.name]))
@@ -328,6 +329,7 @@ export function tasteOf(userId: string) {
   return {
     liked: taste(savedBy(userId).limit(LIKED).all()),
     disliked: taste(rejectedBy(userId).limit(DISLIKED).all()),
+    tips: currentTips(userId),
   }
 }
 
@@ -403,7 +405,7 @@ async function findIdeas(
         .filter((idea) => kind !== "new" || idea.rejectedAt)
         .map((idea) => idea.pieces),
       // A change follows what was asked, not what was liked before.
-      ...(changing ? { liked: [], disliked: [] } : tasteOf(userId)),
+      ...(changing ? { liked: [], disliked: [], tips: [] } : tasteOf(userId)),
       count,
       change: changing
         ? { ...seen[0], request: request.change, builtAround: pins }

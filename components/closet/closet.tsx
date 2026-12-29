@@ -131,6 +131,7 @@ export function Closet({
     ["/looks", strings.looks.link(savedCount)],
     ["/not-for-me", strings.looks.rejectedLink(rejectedCount)],
     ["/style", strings.style.title],
+    ["/inspiration", strings.inspiration.title],
     ...(isAdmin ? [["/settings", strings.settings.title]] : []),
   ]
 
@@ -172,18 +173,18 @@ export function Closet({
             </DropdownMenuContent>
           </DropdownMenu>
           <div className="flex w-full items-center gap-x-2.5">
-            <div className="-ml-4 hidden flex-1 flex-wrap items-center gap-x-1 lg:flex">
+            <div className="-ml-2 hidden flex-1 flex-wrap items-center gap-x-1 lg:flex">
               {links.map(([href, label]) => (
                 <Link
                   key={href}
                   href={href}
-                  className={buttonVariants({ variant: "link" })}
+                  className={cn(buttonVariants({ variant: "link" }), "px-2")}
                 >
                   {label}
                 </Link>
               ))}
               <form action={logout}>
-                <Button type="submit" variant="link">
+                <Button type="submit" variant="link" className="px-2">
                   {strings.signOut}
                 </Button>
               </form>
