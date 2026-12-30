@@ -169,7 +169,7 @@ export const strings = {
     uploading: (i: number, total: number) =>
       `Hanging up photo ${i} of ${total}…`,
     tooManyPhotos: (max: number) =>
-      `That's a lot of clothes. Add up to ${max} photos at a time.`,
+      `That's a lot of photos. Add up to ${max} at a time.`,
     notAdded: (names: string, reason: string) =>
       `Could not add ${names}. ${reason}`,
   },
@@ -515,8 +515,10 @@ export const strings = {
     textLabel: "Text of an article",
     textHint: "Paste the text of an article",
     addText: "Get tips from it",
-    addPicture: "Add a picture",
-    addPictureLabel: "Add a picture or a screenshot",
+    addPictures: "Add pictures",
+    addPicturesLabel: "Add pictures or screenshots",
+    uploading: (i: number, total: number) =>
+      `Sending picture ${i} of ${total}…`,
     empty: "Nothing here yet. A screenshot of an article works too.",
     article: "Article",
     picture: "Picture",

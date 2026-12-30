@@ -1067,10 +1067,12 @@ test("turns articles and pictures into tips", async ({ page, browser }) => {
   await expect(cards.getByRole("listitem")).toHaveText(["Brown with navy"])
 
   await page
-    .getByLabel("Add a picture or a screenshot")
-    .setInputFiles(photo("sideways.heic"))
-  await expect(cards).toHaveCount(2, { timeout: 15_000 })
-  const picture = page.getByRole("img", { name: "The picture you added" })
+    .getByLabel("Add pictures or screenshots")
+    .setInputFiles([photo("sideways.heic"), photo("sideways.jpg")])
+  await expect(cards).toHaveCount(3, { timeout: 15_000 })
+  const pictures = page.getByRole("img", { name: "The picture you added" })
+  await expect(pictures).toHaveCount(2)
+  const picture = pictures.first()
   await expect
     .poll(() => picture.evaluate((i) => (i as HTMLImageElement).naturalWidth))
     .toBeGreaterThan(0)
@@ -1091,5 +1093,5 @@ test("turns articles and pictures into tips", async ({ page, browser }) => {
 
   await cards.first().getByRole("button", { name: "Remove" }).click()
   await page.getByRole("button", { name: "Yes, remove it" }).click()
-  await expect(cards).toHaveCount(1)
+  await expect(cards).toHaveCount(2)
 })

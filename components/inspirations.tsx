@@ -229,15 +229,16 @@ export function Inspirations({
             disabled={!!pictures.progress}
             onClick={() => fileInput.current?.click()}
           >
-            {t.addPicture}
+            {t.addPictures}
           </Button>
         </div>
         <input
           ref={fileInput}
           type="file"
           accept="image/*,.heic,.heif"
+          multiple
           hidden
-          aria-label={t.addPictureLabel}
+          aria-label={t.addPicturesLabel}
           onChange={(e) => {
             const files = [...(e.target.files ?? [])]
             e.target.value = ""

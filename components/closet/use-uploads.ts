@@ -51,15 +51,20 @@ export function useUploads({
     const failed = new Map<UploadError, string[]>()
     for (const [i, file] of files.entries()) {
       setProgress(
-        purpose ? strings.buying.uploading : t.uploading(i + 1, files.length)
+        purpose === "considering"
+          ? strings.buying.uploading
+          : (purpose ? strings.inspiration : t).uploading(i + 1, files.length)
       )
       const error = await send(file, purpose)
       if (!error) {
         router.refresh()
         continue
       }
-      // These two would fail for every remaining photo as well.
-      const stop = error === "full" || error === "signedOut"
+      // These would fail for every remaining photo as well.
+      const stop =
+        error === "full" ||
+        error === "tooManyInspirations" ||
+        error === "signedOut"
       const names = (stop ? files.slice(i) : [file]).map((f) => f.name)
       failed.set(error, [...(failed.get(error) ?? []), ...names])
       if (stop) break
