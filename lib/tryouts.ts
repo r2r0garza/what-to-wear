@@ -48,6 +48,23 @@ export function tryAgain(userId: string, id: string, event: string) {
   })
 }
 
+/** Describes it again from what they say it is, then looks for outfits again. */
+export function correct(userId: string, id: string, correction: string) {
+  const found = findTryout(userId, id)
+  if (!found || found.tryout.status === "pending") return
+  db().transaction((tx) => {
+    tx.update(pieces)
+      .set({ correction, describeStatus: "pending" })
+      .where(eq(pieces.id, id))
+      .run()
+    tx.update(tryouts)
+      // Its outfits were for something it is not.
+      .set({ status: "pending", startedAt: new Date(), looks: [] })
+      .where(eq(tryouts.pieceId, id))
+      .run()
+  })
+}
+
 /** Moves it into the closet, along with its outfits if they want those. */
 export function buy(userId: string, id: string, keepLooks: boolean) {
   const found = findTryout(userId, id)

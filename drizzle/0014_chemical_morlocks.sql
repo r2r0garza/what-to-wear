@@ -1,0 +1,1 @@
+ALTER TABLE `pieces` ADD `correction` text DEFAULT '' NOT NULL;

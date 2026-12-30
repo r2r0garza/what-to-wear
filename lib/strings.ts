@@ -485,6 +485,10 @@ export const strings = {
     event: (name: string) => `What would you wear ${name} for?`,
     eventHint: "For something special? A wedding…",
     again: "Look again",
+    wrong: "Not what this is?",
+    correction: (name: string) => `What is ${name} really?`,
+    correctionHint: "It's a henley, not a cardigan",
+    correct: "Correct it",
     buy: "I bought it",
     buyTitle: "Keep its outfits too?",
     buyText: (n: number) =>

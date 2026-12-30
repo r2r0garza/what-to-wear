@@ -2,7 +2,7 @@
 
 import { useRef } from "react"
 import { ChevronDownIcon } from "lucide-react"
-import { bought, notBuying, tryOn } from "@/app/actions"
+import { bought, correctTryout, notBuying, tryOn } from "@/app/actions"
 import type { Rating } from "@/lib/categories"
 import type { Piece } from "@/lib/pieces"
 import { strings } from "@/lib/strings"
@@ -77,8 +77,50 @@ function Candidate({
           <h2 id={`name-${piece.id}`} className="text-2xl">
             {name}
           </h2>
+          {piece.name && (
+            <details className="group/wrong -mt-3">
+              <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-lg text-[15px] underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/30 [&::-webkit-details-marker]:hidden">
+                {t.wrong}
+                <ChevronDownIcon
+                  aria-hidden
+                  className="size-4 group-open/wrong:rotate-180"
+                />
+              </summary>
+              <form
+                className="mt-1 flex flex-wrap gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const form = new FormData(e.currentTarget)
+                  run(() =>
+                    correctTryout(piece.id, String(form.get("correction")))
+                  )
+                }}
+              >
+                <Input
+                  name="correction"
+                  required
+                  maxLength={300}
+                  defaultValue={piece.correction}
+                  aria-label={t.correction(name)}
+                  placeholder={t.correctionHint}
+                  className="min-w-0 flex-[1_1_170px]"
+                />
+                <Button
+                  type="submit"
+                  variant="outline"
+                  disabled={working || pending}
+                >
+                  {t.correct}
+                </Button>
+              </form>
+            </details>
+          )}
           <div role="status" className="grid gap-3">
-            {working && <p>{piece.name ? t.working : t.looking}</p>}
+            {working && (
+              <p>
+                {piece.describeStatus === "pending" ? t.looking : t.working}
+              </p>
+            )}
             {failed && (
               <p className="font-semibold">
                 {status === "incomplete" || status === "invalid"

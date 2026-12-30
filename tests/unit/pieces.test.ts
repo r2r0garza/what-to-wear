@@ -46,6 +46,7 @@ it("keeps each account's closet to itself", async () => {
     {
       id,
       ...edit,
+      correction: "",
       describeStatus: "done",
       cleanStatus: "idle",
       cleanId: null,

@@ -127,6 +127,44 @@ it("says when the closet can't make an outfit, and looks again", async () => {
   expect(tryout().looks).toHaveLength(1)
 })
 
+it("takes their word for what it is, and starts over", async () => {
+  await own("Jeans", "Bottoms")
+  const shirt = await app.addPiece("ana", photo, true)
+  app.tryAgain("ana", shirt, "")
+  await app.runPending("ana")
+  app.tryAgain("ana", shirt, "a wedding")
+  await app.runPending("ana")
+  const piece = () => app.listTryouts("ana")[0].piece
+
+  app.correct("ben", shirt, "A hat")
+  expect(tryout().status).toBe("done")
+
+  // Kept when the AI fails, so looking again still goes by it.
+  app.choose("anthropic")
+  app.correct("ana", shirt, "A henley")
+  expect(tryout()).toMatchObject({ status: "pending", looks: [] })
+  await app.runPending("ana")
+  expect(tryout().status).toBe("setup")
+
+  app.choose("anthropic", "sk-test")
+  const sent: string[] = []
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    sent.push(String(init.body))
+    return Response.json({}, { status: 401 })
+  })
+  app.tryAgain("ana", shirt, "a wedding")
+  await app.runPending("ana")
+  vi.unstubAllGlobals()
+  expect(sent[0]).toContain("The person says about photo 1: A henley")
+
+  app.choose("fake")
+  app.tryAgain("ana", shirt, "a wedding")
+  await app.runPending("ana")
+  expect(piece().name).toBe("A henley")
+  expect(tryout()).toMatchObject({ status: "done", event: "a wedding" })
+  expect(tryout().looks).toHaveLength(1)
+})
+
 it("retries the description, and leaves nothing behind when dropped", async () => {
   await own("Jeans", "Bottoms")
   await app.runPending("ana") // cleans up its photo

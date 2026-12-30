@@ -947,7 +947,18 @@ test("tries something on before buying it", async ({ page }) => {
 
   await add.setInputFiles(photo("sideways.jpg"))
   await expect(items).toHaveCount(2, { timeout: 15_000 })
-  await items.first().getByRole("button", { name: "Not buying it" }).click()
+  await expect(items.first()).toContainText("1 good outfit", {
+    timeout: 15_000,
+  })
+  await items.first().getByText("Not what this is?").click()
+  await items.first().getByLabel("really?").fill("Cream henley")
+  await shot(page, "buying-correct")
+  await items.first().getByRole("button", { name: "Correct it" }).click()
+  const henley = page.getByRole("article", { name: "Cream henley" })
+  await expect(henley.first()).toContainText("1 good outfit", {
+    timeout: 15_000,
+  })
+  await henley.first().getByRole("button", { name: "Not buying it" }).click()
   await page.getByRole("button", { name: "Yes, forget it" }).click()
   await expect(items).toHaveCount(1)
 

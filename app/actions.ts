@@ -49,7 +49,7 @@ import {
   updatePiece,
 } from "@/lib/pieces"
 import { rateLimiter } from "@/lib/rate-limit"
-import { buy, tryAgain } from "@/lib/tryouts"
+import { buy, correct, tryAgain } from "@/lib/tryouts"
 import {
   endSession,
   requireAdmin,
@@ -156,6 +156,18 @@ export async function tryOn(id: string, event: string) {
     user.id,
     z.string().parse(id),
     z.string().trim().max(300).parse(event)
+  )
+  after(() => runPending(user.id))
+  revalidatePath("/buying")
+}
+
+/** Takes their word for what something they may buy is, and starts over. */
+export async function correctTryout(id: string, correction: string) {
+  const user = await requireUser()
+  correct(
+    user.id,
+    z.string().parse(id),
+    z.string().trim().min(1).max(300).parse(correction)
   )
   after(() => runPending(user.id))
   revalidatePath("/buying")

@@ -19,6 +19,7 @@ export const pieceColumns = {
   name: pieces.name,
   category: pieces.category,
   details: pieces.details,
+  correction: pieces.correction,
   formality: pieces.formality,
   warmth: pieces.warmth,
   available: pieces.available,

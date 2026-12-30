@@ -48,6 +48,8 @@ export const pieces = sqliteTable(
     name: text().notNull().default(""),
     category: text({ enum: CATEGORIES }).notNull().default("Other"),
     details: text().notNull().default(""),
+    // What they said it really is, when the AI got it wrong.
+    correction: text().notNull().default(""),
     formality: text({ enum: FORMALITIES }),
     // Only for jackets and knitwear. Null until it is known.
     warmth: text({ enum: WARMTHS }),
