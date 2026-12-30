@@ -32,6 +32,8 @@ const REMEMBERED = 40
 // How many saved and rejected looks show the stylist their taste.
 const LIKED = 8
 const DISLIKED = 12
+// How many looks back show which pieces the stylist overlooks.
+const COUNTED = 100
 
 const dare = z.enum(DARES)
 
@@ -333,6 +335,27 @@ export function tasteOf(userId: string) {
   }
 }
 
+/** Pieces in under half as many recent looks as is average for their kind. */
+function overlookedOf(userId: string, wardrobe: WardrobePiece[]) {
+  const looks = db()
+    .select({ pieces: ideas.pieces })
+    .from(ideas)
+    .where(eq(ideas.userId, userId))
+    .orderBy(desc(ideas.createdAt))
+    .limit(COUNTED)
+    .all()
+  const uses = (id: string) =>
+    looks.filter(({ pieces }) => pieces.includes(id)).length
+  const counted = wardrobe.map((p) => ({ ...p, uses: uses(p.id) }))
+  return counted
+    .filter(({ category, uses }) => {
+      const kind = counted.filter((p) => p.category === category)
+      const total = kind.reduce((sum, p) => sum + p.uses, 0)
+      return uses * 2 < total / kind.length
+    })
+    .map((p) => p.id)
+}
+
 async function findIdeas(
   request: Request,
   occasion: Occasion | null,
@@ -399,6 +422,7 @@ async function findIdeas(
       dare: request.dare,
       // A change may ask to take one off.
       pins: changing ? [] : pins,
+      overlooked: changing ? [] : overlookedOf(userId, wardrobe),
       seen: seen.map((idea) => idea.pieces),
       // Asked afresh, an earlier idea is better than none. Not a rejected one.
       never: seen

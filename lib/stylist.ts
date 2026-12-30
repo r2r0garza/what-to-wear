@@ -60,6 +60,8 @@ export type Brief = {
   styleAnswers: StyleAnswers
   dare: Dare
   pins: string[]
+  /** Pieces that seldom come up, to prefer when they suit as well. */
+  overlooked?: string[]
   /** The piece they may buy. The rest of the wardrobe is theirs. */
   considering?: string
   /** Looks the person saved, and ones they turned down. */
@@ -289,7 +291,7 @@ export async function suggestOutfits(
   signal: AbortSignal
 ): Promise<{ outfits: Outfit[] } & Purchase> {
   const { wardrobe, pins, seen, never, count, change } = brief
-  const { days, daysToFill, daysLeft, considering } = brief
+  const { days, daysToFill, daysLeft, considering, overlooked } = brief
   const isTrip = !change && days[0]?.number != null
   const number = (id: string) => wardrobe.findIndex((p) => p.id === id) + 1
   const numbers = (ids: string[]) => ids.map(number).filter(Boolean).join(" + ")
@@ -351,7 +353,7 @@ ${wardrobe
       .join(" | ")
   )
   .join("\n")}
-${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest something new):", brief.liked)}${pastLooks("LOOKS THEY TURNED DOWN (stay away from similar ones):", brief.disliked)}${seen.length ? `\nAlready suggested, do not repeat: ${seen.map(numbers).filter(Boolean).join("; ")}\n` : ""}${
+${overlooked?.length ? `\nSELDOM SUGGESTED SO FAR: ${overlooked.map(number).join(", ")}. When one of these suits the event, the weather and the look as well as a more usual choice, prefer it. Never force one in: an outfit without any is fine.\n` : ""}${pastLooks("LOOKS THEY LOVED AND SAVED (learn their taste, but suggest something new):", brief.liked)}${pastLooks("LOOKS THEY TURNED DOWN (stay away from similar ones):", brief.disliked)}${seen.length ? `\nAlready suggested, do not repeat: ${seen.map(numbers).filter(Boolean).join("; ")}\n` : ""}${
     change
       ? `\nCHANGE THIS OUTFIT: ${change.title} (${numbers(change.pieces)}). The person asks: ${change.request}\n${change.builtAround.length ? `It was built around ${numbers(change.builtAround)}, so that stays unless what they ask means otherwise. ` : ""}Keep what they did not object to. Return exactly one outfit, or none if the wardrobe cannot do it.\n`
       : ""

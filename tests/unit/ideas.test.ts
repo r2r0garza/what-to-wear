@@ -860,6 +860,50 @@ it("needs enough clothes for a whole outfit", async () => {
   expect(app.requestIdeas("ana", party)).toBe("incomplete")
 })
 
+it("points out pieces that seldom come up, compared with their kind", async () => {
+  await add("Jeans", "Bottoms")
+  await add("Bag", "Bags")
+  await add("Unseen", "Tops")
+  await add("Usual", "Tops")
+  // In the order the stylist sees them.
+  const [USUAL, UNSEEN, JEANS] = [1, 2, 3]
+
+  app.requestIdeas("ana", party)
+  answers = [() => reply(outfit([USUAL, JEANS]))]
+  await app.runIdeas("ana")
+  expect([USUAL, UNSEEN, JEANS]).toEqual(
+    ["Usual", "Unseen", "Jeans"].map(numberOf)
+  )
+  // Nothing to compare yet.
+  expect(sent[0].text).not.toContain("SELDOM SUGGESTED")
+
+  // For another event too. The only bag has nothing to be compared with.
+  sent = []
+  app.requestIdeas("ana", { ...party, event: "Office" })
+  answers = [() => reply(outfit([USUAL, JEANS]))]
+  await app.runIdeas("ana")
+  expect(sent[0].text).toContain(`SELDOM SUGGESTED SO FAR: ${UNSEEN}. `)
+
+  // A change follows what was asked instead.
+  sent = []
+  app.requestIdeas("ana", {
+    kind: "change",
+    ideaId: view().ideas[0].id,
+    change: "Another top",
+    dare: "fresh",
+  })
+  answers = [() => reply(outfit([UNSEEN, JEANS]))]
+  await app.runIdeas("ana")
+  expect(sent[0].text).not.toContain("SELDOM SUGGESTED")
+
+  // It has caught up.
+  sent = []
+  app.requestIdeas("ana", { ...party, event: "Dinner" })
+  answers = [() => reply(outfit([USUAL, JEANS]))]
+  await app.runIdeas("ana")
+  expect(sent[0].text).not.toContain("SELDOM SUGGESTED")
+})
+
 it("plays with the sample clothes while the closet is empty", async () => {
   app.requestIdeas("ana", party)
   answers = [() => reply(outfit([1, numberOf("Gold block heels")]))]
